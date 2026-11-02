@@ -1,0 +1,188 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  STUDENT
+  ORGANIZER
+  ADMIN
+}
+
+enum ApplicationStatus {
+  PENDING
+  UNDER_REVIEW
+  ACCEPTED
+  REJECTED
+  WITHDRAWN
+}
+
+enum DegreeLevel {
+  DIPLOMA
+  BACHELOR
+  MASTER
+  PHD
+}
+
+enum RecommendationStatus {
+  ACTIVE
+  VIEWED
+  DISMISSED
+}
+
+model User {
+  id                 Int                 @id @default(autoincrement())
+  name               String
+  email              String              @unique
+  password           String
+  role               UserRole            @default(STUDENT)
+  faydaId            String?
+
+  profile            StudentProfile?
+  organizerProfile   OrganizerProfile?
+
+  applications       Application[]
+  savedScholarships  SavedScholarship[]
+  recommendations    Recommendation[]
+
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+
+  @@index([role])
+}
+
+model StudentProfile {
+  id               Int         @id @default(autoincrement())
+  userId           Int         @unique
+  phone            String?
+  university       String?
+  country          String?
+  major            String?
+  degreeLevel      DegreeLevel?
+  gpa              Float?
+  graduationYear   Int?
+  language         String?
+  skills           String?
+  interests        String?
+
+  user             User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+}
+
+model OrganizerProfile {
+  id               Int          @id @default(autoincrement())
+  userId           Int          @unique
+
+  organizationName String
+  country          String?
+  description      String?
+  website          String?
+  contactEmail     String?
+  phone            String?
+
+  user             User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  scholarships     Scholarship[]
+
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+}
+
+model Scholarship {
+  id               Int                 @id @default(autoincrement())
+
+  title            String
+  description      String
+  provider         String
+  country          String?
+  degreeLevel      DegreeLevel?
+  fieldOfStudy     String?
+  minimumGPA       Float?
+  fundingAmount    Float?
+  currency         String?
+  deadline         DateTime
+  eligibility      String?
+  applicationURL   String?
+  imageURL         String?
+  isActive         Boolean             @default(true)
+
+  organizerId      Int?
+  organizer        OrganizerProfile?   @relation(fields: [organizerId], references: [id], onDelete: SetNull)
+
+  applications     Application[]
+  savedBy          SavedScholarship[]
+  recommendations  Recommendation[]
+
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+
+  @@index([organizerId])
+  @@index([country])
+  @@index([degreeLevel])
+  @@index([deadline])
+  @@index([isActive])
+}
+
+model Application {
+  id             Int               @id @default(autoincrement())
+
+  userId         Int
+  scholarshipId  Int
+
+  status         ApplicationStatus @default(PENDING)
+  coverLetter    String?
+  documentURL    String?
+
+  user           User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scholarship    Scholarship       @relation(fields: [scholarshipId], references: [id], onDelete: Cascade)
+
+  appliedAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  @@unique([userId, scholarshipId])
+  @@index([userId])
+  @@index([scholarshipId])
+  @@index([status])
+}
+
+model SavedScholarship {
+  id             Int          @id @default(autoincrement())
+
+  userId         Int
+  scholarshipId  Int
+
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scholarship    Scholarship  @relation(fields: [scholarshipId], references: [id], onDelete: Cascade)
+
+  createdAt      DateTime     @default(now())
+
+  @@unique([userId, scholarshipId])
+  @@index([userId])
+  @@index([scholarshipId])
+}
+
+model Recommendation {
+  id             Int                  @id @default(autoincrement())
+
+  userId         Int
+  scholarshipId  Int
+
+  score          Float
+  status         RecommendationStatus @default(ACTIVE)
+
+  user           User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scholarship    Scholarship          @relation(fields: [scholarshipId], references: [id], onDelete: Cascade)
+
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+
+  @@unique([userId, scholarshipId])
+  @@index([userId])
+  @@index([scholarshipId])
+  @@index([score])
+}
