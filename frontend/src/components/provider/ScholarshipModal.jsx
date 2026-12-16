@@ -8,6 +8,15 @@ import {
   readApiError,
 } from "./providerConstants";
 
+function parseFields(value) {
+  return Array.isArray(value)
+    ? value
+    : String(value || "")
+        .split(",")
+        .map((field) => field.trim())
+        .filter(Boolean);
+}
+
 export default function ScholarshipModal({
   isOpen,
   onClose,
@@ -24,9 +33,10 @@ export default function ScholarshipModal({
     deadline: "",
     country: "",
     degreeLevel: "",
-    fieldOfStudy: "",
+    fieldOfStudy: [],
     minimumGPA: "",
     fundingAmount: "",
+    fundingType: "",
     currency: "USD",
     eligibility: "",
     applicationURL: "",
@@ -36,6 +46,7 @@ export default function ScholarshipModal({
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [customField, setCustomField] = useState("");
 
   useEffect(() => {
     if (scholarship) {
@@ -57,7 +68,7 @@ export default function ScholarshipModal({
         deadline: formattedDeadline,
         country: scholarship.country || "",
         degreeLevel: scholarship.degreeLevel || "",
-        fieldOfStudy: scholarship.fieldOfStudy || "",
+        fieldOfStudy: parseFields(scholarship.fieldOfStudy),
         minimumGPA:
           scholarship.minimumGPA !== null && scholarship.minimumGPA !== undefined
             ? String(scholarship.minimumGPA)
@@ -66,6 +77,7 @@ export default function ScholarshipModal({
           scholarship.fundingAmount !== null && scholarship.fundingAmount !== undefined
             ? String(scholarship.fundingAmount)
             : "",
+        fundingType: scholarship.fundingType || "",
         currency: scholarship.currency || "USD",
         eligibility: scholarship.eligibility || "",
         applicationURL: scholarship.applicationURL || "",
@@ -85,9 +97,10 @@ export default function ScholarshipModal({
         deadline: formattedDeadline,
         country: "",
         degreeLevel: "BACHELOR",
-        fieldOfStudy: "",
+        fieldOfStudy: [],
         minimumGPA: "",
         fundingAmount: "",
+        fundingType: "",
         currency: "USD",
         eligibility: "",
         applicationURL: "",
@@ -95,6 +108,7 @@ export default function ScholarshipModal({
         isActive: true,
       });
     }
+    setCustomField("");
     setError("");
   }, [scholarship, defaultProviderName, isOpen]);
 
@@ -110,7 +124,48 @@ export default function ScholarshipModal({
   }
 
   function handleFieldSuggestion(field) {
-    setForm((prev) => ({ ...prev, fieldOfStudy: field }));
+    setForm((prev) => ({
+      ...prev,
+      fieldOfStudy: prev.fieldOfStudy.includes(field)
+        ? prev.fieldOfStudy.filter((selected) => selected !== field)
+        : [...prev.fieldOfStudy, field],
+    }));
+  }
+
+  function addCustomField() {
+    const field = customField.trim();
+    if (field && !form.fieldOfStudy.some((selected) => selected.toLowerCase() === field.toLowerCase())) {
+      setForm((prev) => ({ ...prev, fieldOfStudy: [...prev.fieldOfStudy, field] }));
+    }
+    setCustomField("");
+  }
+
+  function handleBannerFile(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      setError("Please choose a valid image file.");
+      e.target.value = "";
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setError("Banner image must be 5 MB or smaller.");
+      e.target.value = "";
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      setForm((prev) => ({ ...prev, imageURL: String(reader.result) }));
+      setError("");
+    };
+    reader.onerror = () => setError("Could not read the selected banner image.");
+    reader.readAsDataURL(file);
+  }
+
+  function removeBanner() {
+    setForm((prev) => ({ ...prev, imageURL: "" }));
   }
 
   async function handleSubmit(e) {
@@ -122,6 +177,7 @@ export default function ScholarshipModal({
     }
     if (!form.description.trim()) {
       setError("Please provide a description of the scholarship.");
+      return;
     }
     if (!form.deadline) {
       setError("Please select an application deadline.");
@@ -138,9 +194,10 @@ export default function ScholarshipModal({
       deadline: new Date(form.deadline).toISOString(),
       country: form.country || null,
       degreeLevel: form.degreeLevel || null,
-      fieldOfStudy: form.fieldOfStudy.trim() || null,
+      fieldOfStudy: form.fieldOfStudy.join(", ") || null,
       minimumGPA: form.minimumGPA !== "" ? Number(form.minimumGPA) : null,
       fundingAmount: form.fundingAmount !== "" ? Number(form.fundingAmount) : null,
+      fundingType: form.fundingType || null,
       currency: form.currency || "USD",
       eligibility: form.eligibility.trim() || null,
       applicationURL: form.applicationURL.trim() || null,
@@ -311,38 +368,69 @@ export default function ScholarshipModal({
             </div>
           </div>
 
-          {/* Field of Study with Quick Suggestions */}
+          {/* Field of Study tags */}
           <div>
-            <label className="label" htmlFor="fieldOfStudy">
-              Field of Study / Major
-            </label>
-            <input
-              id="fieldOfStudy"
-              name="fieldOfStudy"
-              type="text"
-              value={form.fieldOfStudy}
-              onChange={handleChange}
-              placeholder="e.g. Computer Science, Public Health, All Fields"
-              className="input"
-            />
-            {/* Quick chips */}
-            <div className="mt-2 flex flex-wrap gap-1.5 items-center text-xs">
-              <span className="text-slate-400 font-medium mr-1">Popular:</span>
-              {FIELD_SUGGESTIONS.slice(0, 6).map((field) => (
+            <p className="label">
+              Target Fields of Study
+            </p>
+            <div id="fieldOfStudy" aria-label="Select target fields of study" className="mt-2 flex flex-wrap gap-2">
+              {FIELD_SUGGESTIONS.map((field) => {
+                const selected = form.fieldOfStudy.includes(field);
+                return (
                 <button
                   key={field}
                   type="button"
                   onClick={() => handleFieldSuggestion(field)}
-                  className="rounded-lg bg-slate-100 hover:bg-brand-50 hover:text-brand-700 px-2.5 py-1 text-slate-600 transition"
+                  aria-pressed={selected}
+                  className={`rounded-full border px-3 py-1.5 text-xs font-medium transition ${
+                    selected
+                      ? "border-brand-300 bg-brand-50 text-brand-700"
+                      : "border-slate-200 bg-white text-slate-600 hover:border-brand-300 hover:bg-brand-50"
+                  }`}
                 >
-                  {field}
+                  {selected ? "✓ " : "+ "}{field}
                 </button>
-              ))}
+                );
+              })}
+            </div>
+            {form.fieldOfStudy.some((field) => !FIELD_SUGGESTIONS.includes(field)) && (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {form.fieldOfStudy
+                  .filter((field) => !FIELD_SUGGESTIONS.includes(field))
+                  .map((field) => (
+                  <button
+                    key={field}
+                    type="button"
+                    onClick={() => handleFieldSuggestion(field)}
+                    className="rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-medium text-brand-700"
+                  >
+                    {field} ×
+                  </button>
+                  ))}
+              </div>
+            )}
+            <div className="mt-3 flex gap-2">
+              <input
+                type="text"
+                value={customField}
+                onChange={(event) => setCustomField(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    addCustomField();
+                  }
+                }}
+                placeholder="Add another field"
+                className="input py-2 text-sm"
+              />
+              <button type="button" onClick={addCustomField} className="btn-secondary shrink-0 px-3 text-xs">
+                Add field
+              </button>
             </div>
           </div>
 
           {/* Country & Funding */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
             <div>
               <label className="label" htmlFor="country">
                 Eligible Country / Region
@@ -360,6 +448,24 @@ export default function ScholarshipModal({
                     {c}
                   </option>
                 ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="label" htmlFor="fundingType">
+                Funding Type
+              </label>
+              <select
+                id="fundingType"
+                name="fundingType"
+                value={form.fundingType}
+                onChange={handleChange}
+                className="input"
+              >
+                <option value="">Select funding type</option>
+                <option value="FULL_TUITION">Full Tuition</option>
+                <option value="PARTIAL">Partial Funding</option>
+                <option value="STIPEND_INCLUDED">Stipend Included</option>
               </select>
             </div>
 
@@ -416,7 +522,7 @@ export default function ScholarshipModal({
             />
           </div>
 
-          {/* Application URL & Banner Image URL */}
+          {/* Application URL & Banner Image */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="label" htmlFor="applicationURL">
@@ -434,18 +540,63 @@ export default function ScholarshipModal({
             </div>
 
             <div>
-              <label className="label" htmlFor="imageURL">
-                Banner Image URL (Optional)
+              <label className="label" htmlFor="bannerFile">
+                Banner Image (Optional)
               </label>
+              {form.imageURL ? (
+                <div className="relative h-32 overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
+                  <img
+                    src={form.imageURL}
+                    alt="Scholarship banner preview"
+                    className="h-full w-full object-cover"
+                  />
+                  <div className="absolute right-2 top-2 flex gap-2">
+                    <label
+                      htmlFor="bannerFile"
+                      className="cursor-pointer rounded-lg bg-white/95 px-2.5 py-1.5 text-xs font-bold text-slate-700 shadow-sm hover:bg-white"
+                    >
+                      Replace
+                    </label>
+                    <button
+                      type="button"
+                      onClick={removeBanner}
+                      className="rounded-lg bg-white/95 px-2.5 py-1.5 text-xs font-bold text-red-600 shadow-sm hover:bg-white"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <label
+                  htmlFor="bannerFile"
+                  className="flex h-32 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 text-slate-500 hover:border-brand-400 hover:bg-brand-50/40 transition"
+                >
+                  <svg className="mb-2 h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                  </svg>
+                  <span className="text-xs font-bold">Upload banner image</span>
+                  <span className="mt-1 text-[10px]">PNG, JPG or WebP up to 5 MB</span>
+                </label>
+              )}
               <input
-                id="imageURL"
-                name="imageURL"
-                type="url"
-                value={form.imageURL}
-                onChange={handleChange}
-                placeholder="https://images.unsplash.com/..."
-                className="input"
+                id="bannerFile"
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={handleBannerFile}
+                className="hidden"
               />
+              <div className="mt-2">
+                <label className="sr-only" htmlFor="imageURL">Banner image URL</label>
+                <input
+                  id="imageURL"
+                  name="imageURL"
+                  type="url"
+                  value={form.imageURL.startsWith("data:image/") ? "" : form.imageURL}
+                  onChange={handleChange}
+                  placeholder="Or paste an image URL"
+                  className="input py-2 text-xs"
+                />
+              </div>
             </div>
           </div>
 

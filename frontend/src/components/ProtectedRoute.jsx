@@ -28,8 +28,8 @@ function ProtectedRoute({ roles, children }) {
     return <Navigate to="/login" replace state={{ from: location }} />;
   }
 
-  if (roles && roles.length > 0 && !roles.includes(user.role)) {
-    return <Navigate to={getHomePathForRole(user.role)} replace />;
+  if (roles && roles.length > 0 && !roles.includes(user?.role)) {
+    return <Navigate to={getHomePathForRole(user?.role)} replace />;
   }
 
   return children ? children : <Outlet />;

@@ -1,4 +1,31 @@
 const prisma = require("../utils/prisma");
+const { isProfileComplete } = require("../utils/eligibility");
+const { matchGpaInCv } = require("../utils/cvValidation");
+const { calculateProfileReadiness } = require("../utils/studentProfileReadiness");
+const { extractStoredCvText } = require("./cvController");
+
+const VALID_DEGREE_LEVELS = ["DIPLOMA", "BACHELOR", "MASTER", "PHD"];
+
+function normalizeDegreeLevel(value) {
+  if (value === undefined) return undefined;
+  if (value === null || value === "") return null;
+  const upper = String(value).trim().toUpperCase();
+  return VALID_DEGREE_LEVELS.includes(upper) ? upper : null;
+}
+
+function normalizeOptionalNumber(value) {
+  if (value === undefined) return undefined;
+  if (value === null || value === "") return null;
+  const num = Number(value);
+  return Number.isNaN(num) ? null : num;
+}
+
+async function getGpaMatchUpdate(profile, gpa) {
+  if (gpa === undefined || gpa === profile.gpa) return {};
+  if (gpa === null || !profile.cvStorageKey) return { gpaMatchedInCv: false };
+  const cvText = await extractStoredCvText(profile);
+  return { gpaMatchedInCv: matchGpaInCv(cvText, gpa) };
+}
 
 // ==========================================
 // GET /api/profile
@@ -54,13 +81,30 @@ async function createProfile(req, res, next) {
       university,
       country,
       major,
+      fieldOfStudy,
       degreeLevel,
       gpa,
       graduationYear,
       language,
       skills,
       interests,
+      dob,
+      gender,
+      nationality,
+      residenceCountry,
+      address,
+      profilePicture,
+      achievements,
+      destinationPreference,
+      targetCountry,
+      financialNeed,
+      documents,
+      preferredCountries,
     } = req.body;
+
+    const resolvedTargetCountry =
+      targetCountry !== undefined ? targetCountry : destinationPreference;
+    const resolvedMajor = fieldOfStudy !== undefined ? fieldOfStudy : major;
 
     const existingProfile = await prisma.studentProfile.findUnique({
       where: {
@@ -70,6 +114,21 @@ async function createProfile(req, res, next) {
 
     if (existingProfile) {
       // If already exists, update smoothly instead of erroring with 409
+      const normalizedDegree = normalizeDegreeLevel(degreeLevel);
+      const normalizedGpa = normalizeOptionalNumber(gpa);
+      const normalizedGradYear = normalizeOptionalNumber(graduationYear);
+      const gpaMatchUpdate = await getGpaMatchUpdate(existingProfile, normalizedGpa);
+      const nextPreferredCountries = Array.isArray(preferredCountries)
+        ? preferredCountries
+        : existingProfile.preferredCountries || [];
+      const nextProfile = {
+        ...existingProfile,
+        degreeLevel: normalizedDegree !== undefined ? normalizedDegree : existingProfile.degreeLevel,
+        fieldOfStudy: resolvedMajor !== undefined ? resolvedMajor : existingProfile.fieldOfStudy,
+        gpa: normalizedGpa !== undefined ? normalizedGpa : existingProfile.gpa,
+        graduationYear: normalizedGradYear !== undefined ? normalizedGradYear : existingProfile.graduationYear,
+        preferredCountries: nextPreferredCountries,
+      };
       const updatedProfile = await prisma.studentProfile.update({
         where: {
           userId,
@@ -78,13 +137,43 @@ async function createProfile(req, res, next) {
           phone: phone !== undefined ? phone : existingProfile.phone,
           university: university !== undefined ? university : existingProfile.university,
           country: country !== undefined ? country : existingProfile.country,
-          major: major !== undefined ? major : existingProfile.major,
-          degreeLevel: degreeLevel !== undefined ? degreeLevel : existingProfile.degreeLevel,
-          gpa: gpa !== undefined ? (gpa === null ? null : Number(gpa)) : existingProfile.gpa,
-          graduationYear: graduationYear !== undefined ? (graduationYear === null ? null : Number(graduationYear)) : existingProfile.graduationYear,
+          major: resolvedMajor !== undefined ? resolvedMajor : existingProfile.major,
+          fieldOfStudy: resolvedMajor !== undefined ? resolvedMajor : existingProfile.fieldOfStudy,
+          degreeLevel: normalizedDegree !== undefined ? normalizedDegree : existingProfile.degreeLevel,
+          gpa: normalizedGpa !== undefined ? normalizedGpa : existingProfile.gpa,
+          ...gpaMatchUpdate,
+          graduationYear: normalizedGradYear !== undefined ? normalizedGradYear : existingProfile.graduationYear,
           language: language !== undefined ? language : existingProfile.language,
           skills: skills !== undefined ? skills : existingProfile.skills,
           interests: interests !== undefined ? interests : existingProfile.interests,
+          dob: dob !== undefined ? dob : existingProfile.dob,
+          gender: gender !== undefined ? gender : existingProfile.gender,
+          nationality: nationality !== undefined ? nationality : existingProfile.nationality,
+          residenceCountry: residenceCountry !== undefined ? residenceCountry : existingProfile.residenceCountry,
+          address: address !== undefined ? address : existingProfile.address,
+          profilePicture: profilePicture !== undefined ? profilePicture : existingProfile.profilePicture,
+          achievements: achievements !== undefined ? achievements : existingProfile.achievements,
+          destinationPreference:
+            resolvedTargetCountry !== undefined
+              ? resolvedTargetCountry
+              : existingProfile.destinationPreference,
+          targetCountry:
+            resolvedTargetCountry !== undefined
+              ? resolvedTargetCountry
+              : existingProfile.targetCountry,
+          financialNeed:
+            financialNeed !== undefined ? financialNeed : existingProfile.financialNeed,
+          documents: documents !== undefined ? documents : existingProfile.documents,
+          preferredCountries: nextPreferredCountries,
+          profileCompletion: calculateProfileReadiness(nextProfile).profileCompletion,
+          isProfileComplete: isProfileComplete({
+            gpa: normalizedGpa !== undefined ? normalizedGpa : existingProfile.gpa,
+            degreeLevel: normalizedDegree !== undefined ? normalizedDegree : existingProfile.degreeLevel,
+            major: resolvedMajor !== undefined ? resolvedMajor : existingProfile.major,
+            targetCountry: resolvedTargetCountry !== undefined ? resolvedTargetCountry : existingProfile.targetCountry,
+            destinationPreference: resolvedTargetCountry !== undefined ? resolvedTargetCountry : existingProfile.destinationPreference,
+            country: country !== undefined ? country : existingProfile.country,
+          }),
         },
         include: {
           user: {
@@ -112,19 +201,51 @@ async function createProfile(req, res, next) {
         phone: phone || null,
         university: university || null,
         country: country || null,
-        major: major || null,
-        degreeLevel: degreeLevel || null,
-        gpa:
-          gpa !== undefined && gpa !== null
-            ? Number(gpa)
-            : null,
-        graduationYear:
-          graduationYear !== undefined && graduationYear !== null
-            ? Number(graduationYear)
-            : null,
+        major: resolvedMajor || null,
+        fieldOfStudy: resolvedMajor || null,
+        degreeLevel: normalizeDegreeLevel(degreeLevel) ?? null,
+        gpa: normalizeOptionalNumber(gpa) ?? null,
+        graduationYear: normalizeOptionalNumber(graduationYear) ?? null,
         language: language || null,
         skills: skills || null,
         interests: interests || null,
+        dob: dob || null,
+        gender: gender || null,
+        nationality: nationality || null,
+        residenceCountry: residenceCountry || null,
+        address: address || null,
+        profilePicture: profilePicture || null,
+        achievements: achievements || null,
+        destinationPreference: resolvedTargetCountry || null,
+        targetCountry: resolvedTargetCountry || null,
+        financialNeed: financialNeed || null,
+        documents: documents || null,
+        preferredCountries: Array.isArray(preferredCountries) ? preferredCountries : [],
+        profileCompletion: calculateProfileReadiness({
+          degreeLevel: normalizeDegreeLevel(degreeLevel),
+          fieldOfStudy: resolvedMajor,
+          gpa: normalizeOptionalNumber(gpa),
+          graduationYear: normalizeOptionalNumber(graduationYear),
+          preferredCountries: Array.isArray(preferredCountries) ? preferredCountries : [],
+          isCvValidated: false,
+          isTranscriptValidated: false,
+        }).profileCompletion,
+        isProfileComplete: isProfileComplete({
+          gpa: normalizeOptionalNumber(gpa),
+          degreeLevel: normalizeDegreeLevel(degreeLevel),
+          major: resolvedMajor,
+          targetCountry: resolvedTargetCountry,
+          destinationPreference: resolvedTargetCountry,
+          country,
+        }),
+        isProfileComplete: isProfileComplete({
+          gpa: normalizeOptionalNumber(gpa),
+          degreeLevel: normalizeDegreeLevel(degreeLevel),
+          major: resolvedMajor,
+          targetCountry: resolvedTargetCountry,
+          destinationPreference: resolvedTargetCountry,
+          country,
+        }),
       },
       include: {
         user: {
@@ -150,7 +271,7 @@ async function createProfile(req, res, next) {
 }
 
 // ==========================================
-// PUT /api/profile
+// PUT /api/profile  &  PUT /api/student/profile
 // Update or upsert the logged-in student's profile
 // ==========================================
 async function updateProfile(req, res, next) {
@@ -162,13 +283,30 @@ async function updateProfile(req, res, next) {
       university,
       country,
       major,
+      fieldOfStudy,
       degreeLevel,
       gpa,
       graduationYear,
       language,
       skills,
       interests,
+      dob,
+      gender,
+      nationality,
+      residenceCountry,
+      address,
+      profilePicture,
+      achievements,
+      destinationPreference,
+      targetCountry,
+      financialNeed,
+      documents,
+      preferredCountries,
     } = req.body;
+
+    const resolvedTargetCountry =
+      targetCountry !== undefined ? targetCountry : destinationPreference;
+    const resolvedMajor = fieldOfStudy !== undefined ? fieldOfStudy : major;
 
     const existingProfile = await prisma.studentProfile.findUnique({
       where: {
@@ -184,13 +322,35 @@ async function updateProfile(req, res, next) {
           phone: phone || null,
           university: university || null,
           country: country || null,
-          major: major || null,
-          degreeLevel: degreeLevel || null,
-          gpa: gpa !== undefined && gpa !== null ? Number(gpa) : null,
-          graduationYear: graduationYear !== undefined && graduationYear !== null ? Number(graduationYear) : null,
+          major: resolvedMajor || null,
+          fieldOfStudy: resolvedMajor || null,
+          degreeLevel: normalizeDegreeLevel(degreeLevel) ?? null,
+          gpa: normalizeOptionalNumber(gpa) ?? null,
+          graduationYear: normalizeOptionalNumber(graduationYear) ?? null,
           language: language || null,
           skills: skills || null,
           interests: interests || null,
+          dob: dob || null,
+          gender: gender || null,
+          nationality: nationality || null,
+          residenceCountry: residenceCountry || null,
+          address: address || null,
+          profilePicture: profilePicture || null,
+          achievements: achievements || null,
+          destinationPreference: resolvedTargetCountry || null,
+          targetCountry: resolvedTargetCountry || null,
+          financialNeed: financialNeed || null,
+          documents: documents || null,
+          preferredCountries: Array.isArray(preferredCountries) ? preferredCountries : [],
+          profileCompletion: calculateProfileReadiness({
+            degreeLevel: normalizeDegreeLevel(degreeLevel),
+            fieldOfStudy: resolvedMajor,
+            gpa: normalizeOptionalNumber(gpa),
+            graduationYear: normalizeOptionalNumber(graduationYear),
+            preferredCountries: Array.isArray(preferredCountries) ? preferredCountries : [],
+            isCvValidated: false,
+            isTranscriptValidated: false,
+          }).profileCompletion,
         },
         include: {
           user: {
@@ -214,48 +374,54 @@ async function updateProfile(req, res, next) {
 
     const updateData = {};
 
-    if (phone !== undefined) {
-      updateData.phone = phone;
+    if (phone !== undefined) updateData.phone = phone;
+    if (university !== undefined) updateData.university = university;
+    if (country !== undefined) updateData.country = country;
+    if (resolvedMajor !== undefined) {
+      updateData.major = resolvedMajor;
+      updateData.fieldOfStudy = resolvedMajor;
     }
-
-    if (university !== undefined) {
-      updateData.university = university;
-    }
-
-    if (country !== undefined) {
-      updateData.country = country;
-    }
-
-    if (major !== undefined) {
-      updateData.major = major;
-    }
-
-    if (degreeLevel !== undefined) {
-      updateData.degreeLevel = degreeLevel;
-    }
-
+    if (degreeLevel !== undefined) updateData.degreeLevel = normalizeDegreeLevel(degreeLevel);
     if (gpa !== undefined) {
-      updateData.gpa = gpa === null ? null : Number(gpa);
+      updateData.gpa = normalizeOptionalNumber(gpa);
+      Object.assign(updateData, await getGpaMatchUpdate(existingProfile, updateData.gpa));
     }
-
     if (graduationYear !== undefined) {
-      updateData.graduationYear =
-        graduationYear === null
-          ? null
-          : Number(graduationYear);
+      updateData.graduationYear = normalizeOptionalNumber(graduationYear);
     }
-
-    if (language !== undefined) {
-      updateData.language = language;
+    if (language !== undefined) updateData.language = language;
+    if (skills !== undefined) updateData.skills = skills;
+    if (interests !== undefined) updateData.interests = interests;
+    if (dob !== undefined) updateData.dob = dob;
+    if (gender !== undefined) updateData.gender = gender;
+    if (nationality !== undefined) updateData.nationality = nationality;
+    if (residenceCountry !== undefined) updateData.residenceCountry = residenceCountry;
+    if (address !== undefined) updateData.address = address;
+    if (profilePicture !== undefined) updateData.profilePicture = profilePicture;
+    if (achievements !== undefined) updateData.achievements = achievements;
+    if (resolvedTargetCountry !== undefined) {
+      updateData.destinationPreference = resolvedTargetCountry;
+      updateData.targetCountry = resolvedTargetCountry;
     }
-
-    if (skills !== undefined) {
-      updateData.skills = skills;
+    if (financialNeed !== undefined) updateData.financialNeed = financialNeed;
+    if (documents !== undefined) updateData.documents = documents;
+    if (preferredCountries !== undefined) {
+      if (!Array.isArray(preferredCountries)) {
+        return res.status(400).json({
+          success: false,
+          message: "Preferred countries must be a list of country names.",
+        });
+      }
+      updateData.preferredCountries = preferredCountries;
     }
-
-    if (interests !== undefined) {
-      updateData.interests = interests;
-    }
+    updateData.profileCompletion = calculateProfileReadiness({
+      ...existingProfile,
+      ...updateData,
+    }).profileCompletion;
+    updateData.isProfileComplete = isProfileComplete({
+      ...existingProfile,
+      ...updateData,
+    });
 
     const profile = await prisma.studentProfile.update({
       where: {

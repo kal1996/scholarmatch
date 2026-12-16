@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { getHomePathForRole, useAuth } from "../context/AuthContext";
 
 const ROLE_LABELS = {
@@ -8,17 +8,10 @@ const ROLE_LABELS = {
   ADMIN: "Administrator",
 };
 
-function navLinkClass({ isActive }) {
-  return `rounded-lg px-3 py-2 text-sm font-medium transition ${
-    isActive
-      ? "bg-brand-50 text-brand-700"
-      : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-  }`;
-}
-
 function Navbar() {
   const { user, isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [menuOpen, setMenuOpen] = useState(false); // user dropdown
   const [mobileOpen, setMobileOpen] = useState(false); // phone menu
@@ -50,6 +43,15 @@ function Navbar() {
     };
   }, []);
 
+  const isNavbarHidden =
+    location.pathname.startsWith("/provider") ||
+    location.pathname.startsWith("/student") ||
+    location.pathname.startsWith("/admin");
+
+  if (isNavbarHidden) {
+    return null;
+  }
+
   function closeMenus() {
     setMenuOpen(false);
     setMobileOpen(false);
@@ -63,32 +65,49 @@ function Navbar() {
 
   return (
     <header className="glass sticky top-0 z-40 border-x-0 border-t-0 border-b-slate-200/70">
-      <div className="container-page flex items-center justify-between py-3">
+      <div className="mx-auto flex max-w-[1180px] items-center justify-between px-5 py-3 sm:px-8 lg:px-10">
         {/* Logo */}
         <Link to="/" onClick={closeMenus} className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-violet-500 text-lg font-extrabold text-white shadow-soft">
-            S
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#1d3a52] text-sm font-extrabold text-white">
+            <svg className="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+              <path d="m4 10 8-5 8 5-8 5-8-5Z" />
+              <path d="M7 12v4.2c2.8 2.1 7.2 2.1 10 0V12" />
+              <path d="M20 10v5" />
+            </svg>
           </span>
-          <span className="font-display text-xl font-extrabold tracking-tight text-slate-900">
-            Scholar<span className="text-brand-600">Match</span>
+          <span className="text-base sm:text-lg font-extrabold tracking-tight text-[#263349]">
+            ScholarMatch
           </span>
         </Link>
 
-        {/* Desktop links */}
-        <nav className="hidden items-center gap-1 md:flex">
-          <NavLink to="/" end className={navLinkClass}>
-            Home
-          </NavLink>
-          <NavLink to="/scholarships" className={navLinkClass}>
+        <nav className="hidden items-center gap-6 md:flex" aria-label="Primary navigation">
+          <Link
+            to="/"
+            className={`relative py-2 text-sm font-semibold transition ${
+              location.pathname === "/" ? "text-[#263349]" : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            Discover
+            {location.pathname === "/" && (
+              <span className="absolute -bottom-1 left-0 h-[2px] w-full bg-[#263349]" />
+            )}
+          </Link>
+          <Link to="/scholarships" className="py-2 text-sm font-semibold text-slate-600 hover:text-slate-900 transition">
             Scholarships
-          </NavLink>
-          <NavLink to="/scholarship-providers" className={navLinkClass}>
-            For Providers
-          </NavLink>
+          </Link>
+          <Link to="/how-it-works" className="py-2 text-sm font-semibold text-slate-600 hover:text-slate-900 transition">
+            How It Works
+          </Link>
+          <Link to="/about" className="py-2 text-sm font-semibold text-slate-600 hover:text-slate-900 transition">
+            About Us
+          </Link>
+          <Link to="/contact" className="py-2 text-sm font-semibold text-slate-600 hover:text-slate-900 transition">
+            Contact
+          </Link>
           {isAuthenticated && (
-            <NavLink to={dashboardPath} className={navLinkClass}>
-              Dashboard
-            </NavLink>
+            <Link to={dashboardPath} className="py-2 text-sm font-bold text-blue-600 hover:text-blue-800 transition">
+              My Dashboard
+            </Link>
           )}
         </nav>
 
@@ -104,10 +123,10 @@ function Navbar() {
                 className="flex cursor-pointer items-center gap-2 rounded-full border border-slate-200 bg-white py-1 pr-3 pl-1 transition hover:border-brand-300"
               >
                 <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-600 text-sm font-bold text-white">
-                  {user.name?.charAt(0).toUpperCase()}
+                  {user?.name?.charAt(0).toUpperCase() || "U"}
                 </span>
                 <span className="max-w-32 truncate text-sm font-medium text-slate-700">
-                  {user.name}
+                  {user?.name || "User"}
                 </span>
                 <svg
                   className={`h-4 w-4 text-slate-400 transition ${menuOpen ? "rotate-180" : ""}`}
@@ -126,10 +145,10 @@ function Navbar() {
                 >
                   <div className="border-b border-slate-100 px-3 pt-2 pb-3">
                     <p className="truncate text-sm font-semibold text-slate-900">
-                      {user.name}
+                      {user?.name || "User"}
                     </p>
-                    <p className="truncate text-xs text-slate-500">{user.email}</p>
-                    <span className="chip mt-2">{ROLE_LABELS[user.role] || user.role}</span>
+                    <p className="truncate text-xs text-slate-500">{user?.email}</p>
+                    <span className="chip mt-2">{ROLE_LABELS[user?.role] || user?.role || "Student"}</span>
                   </div>
 
                   <Link
@@ -176,10 +195,13 @@ function Navbar() {
             </div>
           ) : (
             <>
-              <Link to="/login" className="btn-ghost">
+              <Link to="/login" className="rounded-xl px-3.5 py-2 text-sm font-semibold text-slate-600 hover:text-slate-900 transition">
                 Log in
               </Link>
-              <Link to="/register" className="btn-primary">
+              <Link
+                to="/register"
+                className="rounded-xl bg-[#17344e] px-4.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-[#244763]"
+              >
                 Get started
               </Link>
             </>
@@ -208,24 +230,10 @@ function Navbar() {
       {mobileOpen && (
         <div className="animate-fade-in border-t border-slate-200/70 bg-white md:hidden">
           <div className="container-page flex flex-col gap-1 py-3">
-            <NavLink to="/" end onClick={closeMenus} className={navLinkClass}>
-              Home
-            </NavLink>
-            <NavLink to="/scholarships" onClick={closeMenus} className={navLinkClass}>
-              Scholarships
-            </NavLink>
-            <NavLink to="/scholarship-providers" onClick={closeMenus} className={navLinkClass}>
-              For Providers
-            </NavLink>
-
             {isAuthenticated ? (
               <>
-                <NavLink to={dashboardPath} onClick={closeMenus} className={navLinkClass}>
-                  Dashboard
-                </NavLink>
-                <div className="my-2 border-t border-slate-100" />
                 <p className="px-3 text-xs text-slate-500">
-                  Signed in as <span className="font-semibold text-slate-700">{user.name}</span>
+                  Signed in as <span className="font-semibold text-slate-700">{user?.name || "User"}</span>
                 </p>
                 <button
                   type="button"

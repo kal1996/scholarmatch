@@ -8,13 +8,46 @@ import {
   formatFunding,
 } from "./constants";
 
-export default function ApplyModal({ scholarship, onClose, onSubmit }) {
+export default function ApplyModal({ scholarship, profile, documents = [], onClose, onSubmit }) {
   const [letter, setLetter] = useState("");
   const [busy, setBusy] = useState(false);
   const textareaRef = useRef(null);
 
   const deadline = deadlineLabel(scholarship.deadline);
   const isClosed = daysLeft(scholarship.deadline) < 0;
+  const failures = [];
+  const profileCompletion = Number(profile?.profileCompletion || 0);
+  if (profileCompletion < 100) {
+    failures.push(`Your profile is ${profileCompletion}% ready. Complete all academic details and verify your CV and transcript before applying.`);
+  }
+  if (profile?.gpa !== null && profile?.gpa !== undefined &&
+      scholarship.minimumGPA !== null && scholarship.minimumGPA !== undefined &&
+      Number(profile.gpa) < Number(scholarship.minimumGPA)) {
+    failures.push(`Your GPA (${Number(profile.gpa).toFixed(2)}) is below the required minimum (${Number(scholarship.minimumGPA).toFixed(2)}).`);
+  }
+  if (scholarship.degreeLevel && profile?.degreeLevel &&
+      String(scholarship.degreeLevel).toUpperCase() !== String(profile.degreeLevel).toUpperCase()) {
+    failures.push(`This scholarship is open to ${scholarship.degreeLevel} applicants, but your degree level is ${profile.degreeLevel}.`);
+  }
+  const preferredCountries = Array.isArray(profile?.preferredCountries)
+    ? profile.preferredCountries
+    : [];
+  const studentCountry = profile?.targetCountry || profile?.destinationPreference || profile?.country || "";
+  const countryMatches = preferredCountries.length
+    ? preferredCountries.some((country) =>
+        /worldwide|any|global/i.test(country) ||
+        String(country).toLowerCase() === String(scholarship.country || "").toLowerCase()
+      )
+    : /worldwide|any|global/i.test(studentCountry) ||
+      String(studentCountry).toLowerCase() === String(scholarship.country || "").toLowerCase();
+  if (scholarship.country &&
+      !/global|international|worldwide|any/i.test(scholarship.country) &&
+      (preferredCountries.length > 0 || studentCountry) &&
+      !countryMatches) {
+    failures.push(`This scholarship is for applicants in ${scholarship.country}; your preferred country is ${preferredCountries.join(", ") || studentCountry}.`);
+  }
+  if (isClosed) failures.push("The application deadline has passed.");
+  const blocked = failures.length > 0;
 
   useEffect(() => {
     textareaRef.current?.focus();
@@ -35,7 +68,7 @@ export default function ApplyModal({ scholarship, onClose, onSubmit }) {
 
   async function handleSubmit(event) {
     event.preventDefault();
-    if (busy || isClosed) return;
+    if (busy || blocked) return;
 
     setBusy(true);
     const ok = await onSubmit(scholarship, letter.trim());
@@ -105,6 +138,24 @@ export default function ApplyModal({ scholarship, onClose, onSubmit }) {
           </div>
         )}
 
+        {blocked ? (
+          <div role="alert" className="mt-4 rounded-2xl border border-red-200 bg-red-50 p-4">
+            <p className="text-sm font-bold text-red-800">Application requirements not met</p>
+            <ul className="mt-2 space-y-1.5 text-xs text-red-700">
+              {failures.map((failure) => (
+                <li key={failure} className="flex gap-2">
+                  <span aria-hidden="true">•</span>
+                  <span>{failure}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : (
+          <div className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs font-bold text-emerald-800">
+            Eligible to Apply
+          </div>
+        )}
+
         <form onSubmit={handleSubmit} className="mt-5">
           <label htmlFor="modal-cover-letter" className="label">
             Cover Letter / Personal Statement <span className="font-normal text-slate-400">(Optional)</span>
@@ -116,7 +167,7 @@ export default function ApplyModal({ scholarship, onClose, onSubmit }) {
             onChange={(e) => setLetter(e.target.value)}
             rows={5}
             maxLength={3000}
-            disabled={isClosed}
+            disabled={blocked}
             placeholder="Share why your academic goals, experiences, and background align with this scholarship..."
             className="input font-sans text-xs sm:text-sm"
           />
@@ -136,7 +187,7 @@ export default function ApplyModal({ scholarship, onClose, onSubmit }) {
             </button>
             <button
               type="submit"
-              disabled={busy || isClosed}
+              disabled={busy || blocked}
               className="btn-primary flex-1 py-2.5 text-xs font-bold"
             >
               {busy ? "Submitting..." : "Confirm & Submit Application"}

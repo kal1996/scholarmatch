@@ -3,21 +3,21 @@ const prisma = require("../utils/prisma");
 
 // ==========================================
 // STUDENT: Save a scholarship
-// POST /api/saved-scholarships
+// POST /api/saved-scholarships  &  POST /api/scholarships/:id/save
 // ==========================================
 async function saveScholarship(req, res, next) {
   try {
     const userId = req.user.id;
-    const { scholarshipId } = req.body;
+    const rawId = req.params.id || req.body?.scholarshipId;
 
-    if (!scholarshipId) {
+    if (!rawId) {
       return res.status(400).json({
         success: false,
         message: "Scholarship ID is required.",
       });
     }
 
-    const id = Number(scholarshipId);
+    const id = Number(rawId);
 
     if (Number.isNaN(id)) {
       return res.status(400).json({
@@ -110,12 +110,12 @@ async function getSavedScholarships(req, res, next) {
 
 // ==========================================
 // STUDENT: Remove saved scholarship
-// DELETE /api/saved-scholarships/:scholarshipId
+// DELETE /api/saved-scholarships/:scholarshipId  &  DELETE /api/scholarships/:id/save
 // ==========================================
 async function removeSavedScholarship(req, res, next) {
   try {
     const userId = req.user.id;
-    const scholarshipId = Number(req.params.scholarshipId);
+    const scholarshipId = Number(req.params.scholarshipId || req.params.id);
 
     if (Number.isNaN(scholarshipId)) {
       return res.status(400).json({

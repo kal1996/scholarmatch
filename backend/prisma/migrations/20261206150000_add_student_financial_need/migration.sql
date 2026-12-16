@@ -1,0 +1,3 @@
+ALTER TABLE "StudentProfile"
+ADD COLUMN IF NOT EXISTS "targetCountry" TEXT,
+ADD COLUMN IF NOT EXISTS "financialNeed" TEXT;

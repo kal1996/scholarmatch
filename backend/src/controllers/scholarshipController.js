@@ -1,22 +1,85 @@
 const prisma = require("../utils/prisma");
+const recordAdminActivity = require("../utils/adminActivity");
+const { checkScholarshipEligibility } = require("../utils/eligibility");
+
+function serializeOrganizerName(scholarship) {
+  if (!scholarship?.organizer) return scholarship;
+  return {
+    ...scholarship,
+    organizer: {
+      ...scholarship.organizer,
+      organizationName: scholarship.organizer.orgName,
+    },
+  };
+}
+
+async function getScholarshipEligibility(req, res, next) {
+  try {
+    const scholarshipId = Number(req.params.id);
+    const scholarship = await prisma.scholarship.findUnique({
+      where: { id: scholarshipId },
+    });
+    if (!scholarship || !scholarship.isActive) {
+      return res.status(404).json({ success: false, message: "Scholarship not found." });
+    }
+
+    const profile = await prisma.studentProfile.findUnique({
+      where: { userId: req.user.id },
+    });
+    const documents = await prisma.document.findMany({
+      where: { studentId: req.user.id },
+    });
+    const eligibility = checkScholarshipEligibility(profile, documents, scholarship);
+    res.json({ success: true, eligibility });
+  } catch (error) {
+    next(error);
+  }
+}
 
 // GET /api/scholarships
-// Supports optional filters: ?search=...&country=...&degreeLevel=...&fieldOfStudy=...
+// Supports optional filters: ?search=...&country=...&degreeLevel=...&fieldOfStudy=...&provider=...&organizerId=...
 async function getScholarships(req, res, next) {
   try {
-    const { search, q, country, degreeLevel, fieldOfStudy, minFunding } = req.query;
+    const {
+      search,
+      q,
+      country,
+      degreeLevel,
+      fieldOfStudy,
+      minFunding,
+      provider,
+      organizerId,
+    } = req.query;
 
     const searchTerm = (search || q || "").trim().toLowerCase();
 
-    // Fetch active scholarships
+    // Fetch active scholarships with associated organizer details
     let scholarships = await prisma.scholarship.findMany({
       where: {
         isActive: true,
+      },
+      include: {
+        organizer: {
+          select: {
+            id: true,
+            orgName: true,
+            organizationType: true,
+            country: true,
+            description: true,
+            website: true,
+            verificationStatus: true,
+          },
+        },
       },
       orderBy: {
         deadline: "asc",
       },
     });
+    scholarships = scholarships.filter(
+      (scholarship) =>
+        !scholarship.publicationStatus ||
+        scholarship.publicationStatus === "APPROVED"
+    );
 
     // Apply in-memory filtering if query parameters provided
     if (country) {
@@ -40,6 +103,22 @@ async function getScholarships(req, res, next) {
       );
     }
 
+    if (provider) {
+      const targetProvider = provider.toLowerCase();
+      scholarships = scholarships.filter(
+        (s) =>
+          (s.provider && s.provider.toLowerCase().includes(targetProvider)) ||
+          (s.organizer?.orgName && s.organizer.orgName.toLowerCase().includes(targetProvider))
+      );
+    }
+
+    if (organizerId) {
+      const targetOrgId = Number(organizerId);
+      if (!Number.isNaN(targetOrgId)) {
+        scholarships = scholarships.filter((s) => s.organizerId === targetOrgId);
+      }
+    }
+
     if (minFunding) {
       const min = Number(minFunding);
       if (!Number.isNaN(min)) {
@@ -56,14 +135,15 @@ async function getScholarships(req, res, next) {
           (s.description && s.description.toLowerCase().includes(searchTerm)) ||
           (s.provider && s.provider.toLowerCase().includes(searchTerm)) ||
           (s.fieldOfStudy && s.fieldOfStudy.toLowerCase().includes(searchTerm)) ||
-          (s.country && s.country.toLowerCase().includes(searchTerm))
+          (s.country && s.country.toLowerCase().includes(searchTerm)) ||
+          (s.organizer?.orgName && s.organizer.orgName.toLowerCase().includes(searchTerm))
       );
     }
 
     res.status(200).json({
       success: true,
       count: scholarships.length,
-      scholarships,
+      scholarships: scholarships.map(serializeOrganizerName),
     });
   } catch (error) {
     next(error);
@@ -86,9 +166,26 @@ async function getScholarshipById(req, res, next) {
       where: {
         id: scholarshipId,
       },
+      include: {
+        organizer: {
+          select: {
+            id: true,
+            orgName: true,
+            organizationType: true,
+            country: true,
+            description: true,
+            website: true,
+            verificationStatus: true,
+          },
+        },
+      },
     });
 
-    if (!scholarship) {
+    if (
+      !scholarship ||
+      (scholarship.publicationStatus &&
+        scholarship.publicationStatus !== "APPROVED")
+    ) {
       return res.status(404).json({
         success: false,
         message: "Scholarship not found.",
@@ -97,7 +194,7 @@ async function getScholarshipById(req, res, next) {
 
     res.status(200).json({
       success: true,
-      scholarship,
+      scholarship: serializeOrganizerName(scholarship),
     });
   } catch (error) {
     next(error);
@@ -121,20 +218,38 @@ async function createScholarship(req, res, next) {
       eligibility,
       applicationURL,
       imageURL,
+      categoryId,
+      isActive,
     } = req.body;
 
-    if (!title || !description || !provider || !deadline) {
+    const providerName = provider || req.user?.name || "Global Scholarship Partner";
+
+    if (!title || !description || !deadline) {
       return res.status(400).json({
         success: false,
-        message: "Title, description, provider and deadline are required.",
+        message: "Title, description and deadline are required.",
       });
+    }
+
+    let organizerId = null;
+    if (req.user?.id) {
+      try {
+        const organizer = await prisma.organizerProfile.findUnique({
+          where: { userId: req.user.id },
+        });
+        if (organizer) {
+          organizerId = organizer.id;
+        }
+      } catch (e) {
+        // organizer profile lookup error ignored
+      }
     }
 
     const scholarship = await prisma.scholarship.create({
       data: {
         title,
         description,
-        provider,
+        provider: providerName,
         country: country || null,
         degreeLevel: degreeLevel || null,
         fieldOfStudy: fieldOfStudy || null,
@@ -151,13 +266,40 @@ async function createScholarship(req, res, next) {
         eligibility: eligibility || null,
         applicationURL: applicationURL || null,
         imageURL: imageURL || null,
+        categoryId: categoryId ? Number(categoryId) : null,
+        organizerId,
+        isActive: isActive !== false,
+        publicationStatus: isActive === false ? "DRAFT" : "APPROVED",
+      },
+      include: {
+        organizer: {
+          select: {
+            id: true,
+            orgName: true,
+            organizationType: true,
+            country: true,
+            description: true,
+            website: true,
+            verificationStatus: true,
+          },
+        },
       },
     });
+
+    if (req.user?.id && req.user?.role === "ADMIN") {
+      await recordAdminActivity(
+        req.user.id,
+        "Created scholarship",
+        "Scholarship",
+        scholarship.id,
+        scholarship.title
+      ).catch(() => {});
+    }
 
     res.status(201).json({
       success: true,
       message: "Scholarship created successfully.",
-      scholarship,
+      scholarship: serializeOrganizerName(scholarship),
     });
   } catch (error) {
     next(error);
@@ -204,6 +346,8 @@ async function updateScholarship(req, res, next) {
       applicationURL,
       imageURL,
       isActive,
+      publicationStatus,
+      categoryId,
     } = req.body;
 
     const updateData = {};
@@ -245,6 +389,21 @@ async function updateScholarship(req, res, next) {
       updateData.imageURL = imageURL;
     }
 
+    if (publicationStatus !== undefined) {
+      if (!["DRAFT", "PENDING", "APPROVED", "REJECTED"].includes(publicationStatus)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid scholarship publication status.",
+        });
+      }
+      updateData.publicationStatus = publicationStatus;
+      if (publicationStatus !== "APPROVED") updateData.isActive = false;
+    }
+
+    if (categoryId !== undefined) {
+      updateData.categoryId = categoryId === null ? null : Number(categoryId);
+    }
+
     if (isActive !== undefined) {
       updateData.isActive = isActive;
     }
@@ -255,6 +414,7 @@ async function updateScholarship(req, res, next) {
       },
       data: updateData,
     });
+    await recordAdminActivity(req.user.id, "Updated scholarship", "Scholarship", scholarshipId, scholarship.title);
 
     res.status(200).json({
       success: true,
@@ -291,6 +451,61 @@ async function deleteScholarship(req, res, next) {
       });
     }
 
+    const isPermanent =
+      req.query.permanent === "true" || req.body?.permanent === true;
+
+    if (isPermanent) {
+      const appCount = await prisma.application.count({
+        where: {
+          scholarshipId,
+        },
+      });
+
+      if (appCount > 0) {
+        await prisma.scholarship.update({
+          where: {
+            id: scholarshipId,
+          },
+          data: {
+            isActive: false,
+          },
+        });
+        await recordAdminActivity(
+          req.user.id,
+          "Deactivated scholarship (applications exist)",
+          "Scholarship",
+          scholarshipId,
+          scholarship.title
+        ).catch(() => {});
+
+        return res.status(200).json({
+          success: true,
+          deactivated: true,
+          message:
+            "Scholarship has existing student applications and was deactivated instead of permanently deleted to preserve records.",
+        });
+      }
+
+      await prisma.scholarship.delete({
+        where: {
+          id: scholarshipId,
+        },
+      });
+      await recordAdminActivity(
+        req.user.id,
+        "Deleted scholarship",
+        "Scholarship",
+        scholarshipId,
+        scholarship.title
+      ).catch(() => {});
+
+      return res.status(200).json({
+        success: true,
+        deleted: true,
+        message: "Scholarship deleted permanently.",
+      });
+    }
+
     await prisma.scholarship.update({
       where: {
         id: scholarshipId,
@@ -299,6 +514,7 @@ async function deleteScholarship(req, res, next) {
         isActive: false,
       },
     });
+    await recordAdminActivity(req.user.id, "Deactivated scholarship", "Scholarship", scholarshipId, scholarship.title);
 
     res.status(200).json({
       success: true,
@@ -312,6 +528,7 @@ async function deleteScholarship(req, res, next) {
 module.exports = {
   getScholarships,
   getScholarshipById,
+  getScholarshipEligibility,
   createScholarship,
   updateScholarship,
   deleteScholarship,

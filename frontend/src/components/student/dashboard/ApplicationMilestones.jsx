@@ -1,8 +1,15 @@
 import Icon from "./Icon";
 import { ICON, formatDate } from "./constants";
 
-export default function ApplicationMilestones({ application }) {
-  const { status, appliedAt, scholarship } = application;
+export default function ApplicationMilestones({
+  application,
+  status: propStatus,
+  appliedAt: propAppliedAt,
+  scholarship: propScholarship,
+}) {
+  const status = application?.status || propStatus || "PENDING";
+  const appliedAt = application?.appliedAt || propAppliedAt || new Date().toISOString();
+  const scholarship = application?.scholarship || propScholarship || {};
 
   if (status === "WITHDRAWN") {
     return (

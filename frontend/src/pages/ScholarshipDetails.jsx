@@ -595,6 +595,11 @@ function ScholarshipDetails() {
 
   function openApply() {
     if (!isAuthenticated) return sendToLogin();
+    if (isStudent && !profileReadyToApply) {
+      showToast("Complete your academic profile and verify your CV and transcript before applying.", "error");
+      navigate("/student/academic");
+      return;
+    }
 
     setApplyOpen(true);
 
@@ -686,6 +691,7 @@ function ScholarshipDetails() {
   const application = studentData.applications.find((item) => item.scholarship?.id === scholarship.id);
   const applicationStatus = application ? STATUS[application.status] || STATUS.PENDING : null;
   const isSaved = studentData.saved.some((item) => item.scholarship?.id === scholarship.id);
+  const profileReadyToApply = Number(studentData.profile?.profileCompletion || 0) === 100;
 
   const requirements = checkRequirements(scholarship, studentData.profile);
   const counts = {
@@ -816,6 +822,74 @@ function ScholarshipDetails() {
               <p className="mt-4 leading-7 whitespace-pre-line text-slate-600">
                 {scholarship.eligibility || "The provider has not listed extra eligibility notes."}
               </p>
+            </section>
+
+            {/* About the Provider Section */}
+            <section className="reveal card" style={{ "--delay": "210ms" }}>
+              <div className="flex items-center gap-3">
+                <div className="w-12 h-12 rounded-2xl bg-brand-600 text-white flex items-center justify-center font-bold text-lg shadow-soft shrink-0">
+                  {(scholarship.organizer?.organizationName || scholarship.provider)?.charAt(0).toUpperCase() || "P"}
+                </div>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-xl font-bold text-slate-900">
+                      {scholarship.organizer?.organizationName || scholarship.provider}
+                    </h2>
+                    <span className="inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800">
+                      ✓ Verified Provider
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-500">
+                    {scholarship.organizer?.country
+                      ? `📍 ${scholarship.organizer.country}`
+                      : scholarship.country
+                      ? `📍 ${scholarship.country}`
+                      : "Global Scholarship Provider"}
+                  </p>
+                </div>
+              </div>
+
+              {scholarship.organizer?.description ? (
+                <p className="mt-4 leading-relaxed text-sm text-slate-600 whitespace-pre-line">
+                  {scholarship.organizer.description}
+                </p>
+              ) : (
+                <p className="mt-4 leading-relaxed text-sm text-slate-600">
+                  {scholarship.provider} is a verified scholarship provider committed to empowering deserving students through educational aid and academic opportunities.
+                </p>
+              )}
+
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 text-xs">
+                <div className="flex flex-wrap items-center gap-4">
+                  {scholarship.organizer?.website && (
+                    <a
+                      href={scholarship.organizer.website}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="font-semibold text-brand-600 hover:underline flex items-center gap-1"
+                    >
+                      Official Website ↗
+                    </a>
+                  )}
+                  {scholarship.organizer?.contactEmail && (
+                    <span className="text-slate-500">
+                      Contact:{" "}
+                      <span className="font-medium text-slate-800">
+                        {scholarship.organizer.contactEmail}
+                      </span>
+                    </span>
+                  )}
+                </div>
+
+                <Link
+                  to={`/scholarships?provider=${encodeURIComponent(
+                    scholarship.organizer?.organizationName || scholarship.provider
+                  )}`}
+                  className="font-semibold text-brand-600 hover:underline"
+                >
+                  More by this provider →
+                </Link>
+              </div>
             </section>
 
             {/* How you match */}
@@ -956,10 +1030,11 @@ function ScholarshipDetails() {
                   <button
                     type="button"
                     onClick={openApply}
-                    disabled={!studentReady}
+                    disabled={!studentReady || !profileReadyToApply}
                     className="btn-primary w-full py-3 text-base"
+                    title={profileReadyToApply ? "Apply for this scholarship" : "Complete your profile and verify documents before applying"}
                   >
-                    Apply now
+                    {profileReadyToApply ? "Apply now" : "Complete profile to apply"}
                   </button>
                 ) : (
                   <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">

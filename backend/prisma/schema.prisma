@@ -9,15 +9,67 @@ datasource db {
 enum UserRole {
   STUDENT
   ORGANIZER
+  RECOMMENDER
   ADMIN
 }
 
-enum ApplicationStatus {
+enum ProviderVerificationStatus {
   PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum TranscriptFileType {
+  IMAGE
+  PDF
+}
+
+enum ScholarshipPublicationStatus {
+  DRAFT
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum ApplicationStatus {
+  DRAFT
+  PENDING
+  SUBMITTED
   UNDER_REVIEW
+  SHORTLISTED
+  MORE_INFO_REQUIRED
   ACCEPTED
+  APPROVED
   REJECTED
   WITHDRAWN
+}
+
+enum DocumentStatus {
+  UPLOADED
+  PENDING_VERIFICATION
+  VERIFIED
+  REJECTED
+  RESUBMISSION_REQUIRED
+}
+
+enum DocumentType {
+  ACADEMIC_TRANSCRIPT
+  ENROLLMENT_CERTIFICATE
+  CURRICULUM_VITAE
+  PERSONAL_STATEMENT
+  ACADEMIC_CERTIFICATE
+  IDENTITY_DOCUMENT
+  AWARDS_ACHIEVEMENTS
+  FINANCIAL_NEED
+  OTHER
+}
+
+enum RecommendationRequestStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  IN_PROGRESS
+  SUBMITTED
 }
 
 enum DegreeLevel {
@@ -27,122 +79,260 @@ enum DegreeLevel {
   PHD
 }
 
-enum RecommendationStatus {
-  ACTIVE
-  VIEWED
+enum FundingType {
+  FULL_TUITION
+  PARTIAL
+  STIPEND_INCLUDED
+}
+
+enum ComplaintStatus {
+  OPEN
+  IN_REVIEW
+  RESOLVED
   DISMISSED
 }
 
+enum ComplaintTargetType {
+  USER
+  SCHOLARSHIP
+  APPLICATION
+  DOCUMENT
+  OTHER
+}
+
+// 1. Users Table
 model User {
-  id                 Int                 @id @default(autoincrement())
-  name               String
-  email              String              @unique
-  password           String
-  role               UserRole            @default(STUDENT)
-  faydaId            String?
+  id                                  Int                     @id @default(autoincrement())
+  name                                String
+  email                               String                  @unique
+  password                            String
+  role                                UserRole                @default(STUDENT)
+  faydaId                             String?
+  phone                               String?
+  avatar                              String?
+  isActive                            Boolean                 @default(true)
+  isEmailVerified                     Boolean                 @default(true)
 
-  profile            StudentProfile?
-  organizerProfile   OrganizerProfile?
+  profile                             StudentProfile?
+  organizerProfile                    OrganizerProfile?
+  recommenderProfile                  RecommenderProfile?
 
-  applications       Application[]
-  savedScholarships  SavedScholarship[]
-  recommendations    Recommendation[]
+  applications                        Application[]
+  savedScholarships                   SavedScholarship[]
+  documents                           Document[]
+  notifications                       Notification[]
+  recommendationRequestsAsStudent     RecommendationRequest[] @relation("RecommendationRequestStudent")
+  recommendationRequestsAsRecommender RecommendationRequest[] @relation("RecommendationRequestRecommender")
+  recommendationLettersWritten        RecommendationLetter[]  @relation("RecommenderLetters")
+  recommendationLettersReceived       RecommendationLetter[]  @relation("StudentLetters")
+  evaluationsWritten                  Evaluation[]            @relation("EvaluationsWritten")
+  reportsGenerated                    Report[]                @relation("ReportsGenerated")
+  complaints                          Complaint[]             @relation("ComplaintReporter")
+  handledComplaints                   Complaint[]             @relation("ComplaintHandler")
+  adminActivities                     AdminActivity[]
+  updatedSettings                     SystemSetting[]
 
-  createdAt          DateTime            @default(now())
-  updatedAt          DateTime            @updatedAt
+  createdAt                           DateTime                @default(now())
+  updatedAt                           DateTime                @updatedAt
 
   @@index([role])
+  @@index([email])
 }
 
+// 2. Roles Table (RBAC)
+model Role {
+  id          Int      @id @default(autoincrement())
+  name        UserRole @unique
+  displayName String
+  description String?
+  permissions String[] // Array of permission strings
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// 3. Students Table
 model StudentProfile {
-  id               Int         @id @default(autoincrement())
-  userId           Int         @unique
-  phone            String?
-  university       String?
-  country          String?
-  major            String?
-  degreeLevel      DegreeLevel?
-  gpa              Float?
-  graduationYear   Int?
-  language         String?
-  skills           String?
-  interests        String?
+  id                    Int                        @id @default(autoincrement())
+  userId                Int                        @unique
+  isProfileComplete     Boolean                    @default(false)
+  cvUrl                 String?
+  cvStorageKey          String?
+  cvFileName            String?
+  cvMimeType            String?
+  isCvValidated         Boolean                    @default(false)
+  gpaMatchedInCv      Boolean                    @default(false)
+  cvValidationNotes    String?
+  transcriptUrl        String?
+  transcriptStorageKey String?
+  transcriptFileName   String?
+  transcriptMimeType   String?
+  transcriptFileType   TranscriptFileType?
+  isTranscriptValidated Boolean                   @default(false)
+  gpaMatchedInTranscript Boolean                  @default(false)
+  transcriptValidationNotes String?
+  preferredCountries   String[]                   @default([])
+  profileCompletion    Int                        @default(0)
+  phone                 String?
+  verificationStatus    ProviderVerificationStatus @default(PENDING)
+  university            String?
+  country               String?
+  major                 String?
+  fieldOfStudy          String?
+  degreeLevel           DegreeLevel?
+  gpa                   Float?
+  graduationYear        Int?
+  language              String?
+  skills                String?
+  interests             String?
+  bio                   String?
+  academicYear          String?
+  dob                   String?
+  gender                String?
+  nationality           String?
+  residenceCountry      String?
+  address               String?
+  profilePicture        String?
+  achievements          String?
+  destinationPreference String?
+  targetCountry         String?
+  financialNeed         String?
+  documents             String?
 
-  user             User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user                  User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  createdAt        DateTime    @default(now())
-  updatedAt        DateTime    @updatedAt
+  createdAt             DateTime                   @default(now())
+  updatedAt             DateTime                   @updatedAt
 }
 
+// 4. Providers Table
 model OrganizerProfile {
-  id               Int          @id @default(autoincrement())
-  userId           Int          @unique
+  id                        Int                        @id @default(autoincrement())
+  userId                    Int                        @unique
+  verificationStatus        ProviderVerificationStatus @default(PENDING)
+  isVerified                Boolean                    @default(false)
+  verifiedAt                DateTime?
+  rejectionReason           String?
 
-  organizationName String
-  country          String?
-  description      String?
-  website          String?
-  contactEmail     String?
-  phone            String?
+  orgName                   String                     @map("organizationName")
+  officialEmail             String?                    @map("contactEmail")
+  organizationType          String?                    // University, NGO, Government, Foundation, Corporate
+  country                   String?
+  address                   String?
+  description               String?
+  website                   String?
+  contactPerson             String?
+  phone                     String?
+  licenseNumber             String?
+  licenseDocUrl             String?                    @map("verificationDocUrl")
+  verificationDocStorageKey String?
+  verificationDocFileName   String?
+  verificationDocMimeType   String?
+  isTrustedDomain           Boolean                    @default(false)
+  docMatchesOrgName         Boolean                    @default(false)
 
-  user             User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user                      User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scholarships              Scholarship[]
 
-  scholarships     Scholarship[]
-
-  createdAt        DateTime     @default(now())
-  updatedAt        DateTime     @updatedAt
+  createdAt                 DateTime                   @default(now())
+  updatedAt                 DateTime                   @updatedAt
 }
 
+// 5. Lecturers / Recommenders Table
+model RecommenderProfile {
+  id             Int      @id @default(autoincrement())
+  userId         Int      @unique
+  title          String?  // Prof., Dr., Mr., Ms.
+  institution    String?
+  department     String?
+  designation    String?  // Associate Professor, Department Head, etc.
+  specialization String?
+  officePhone    String?
+  officeLocation String?
+  bio            String?
+
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+// 6. Scholarships Table
 model Scholarship {
-  id               Int                 @id @default(autoincrement())
+  id                Int                          @id @default(autoincrement())
+  title             String
+  description       String
+  provider          String
+  country           String?
+  degreeLevel       DegreeLevel?
+  fieldOfStudy      String?
+  minimumGPA        Float?
+  fundingAmount     Float?
+  fundingType       FundingType?
+  currency          String?                      @default("USD")
+  benefits          String?
+  awardsAvailable   Int?                         @default(1)
+  deadline          DateTime
+  eligibility       String?
+  requiredDocuments String[]                     @default(["ACADEMIC_TRANSCRIPT", "CURRICULUM_VITAE"])
+  applicationURL    String?
+  imageURL          String?
+  isActive          Boolean                      @default(true)
+  publicationStatus ScholarshipPublicationStatus @default(APPROVED)
 
-  title            String
-  description      String
-  provider         String
-  country          String?
-  degreeLevel      DegreeLevel?
-  fieldOfStudy     String?
-  minimumGPA       Float?
-  fundingAmount    Float?
-  currency         String?
-  deadline         DateTime
-  eligibility      String?
-  applicationURL   String?
-  imageURL         String?
-  isActive         Boolean             @default(true)
+  organizerId       Int?
+  organizer         OrganizerProfile?            @relation(fields: [organizerId], references: [id], onDelete: SetNull)
+  categoryId        Int?
+  category          ScholarshipCategory?         @relation(fields: [categoryId], references: [id], onDelete: SetNull)
 
-  organizerId      Int?
-  organizer        OrganizerProfile?   @relation(fields: [organizerId], references: [id], onDelete: SetNull)
+  applications      Application[]
+  savedBy           SavedScholarship[]
+  recommendationRequests RecommendationRequest[]
+  recommendationLetters  RecommendationLetter[]
 
-  applications     Application[]
-  savedBy          SavedScholarship[]
-  recommendations  Recommendation[]
-
-  createdAt        DateTime             @default(now())
-  updatedAt        DateTime             @updatedAt
+  createdAt         DateTime                     @default(now())
+  updatedAt         DateTime                     @updatedAt
 
   @@index([organizerId])
-  @@index([country])
-  @@index([degreeLevel])
   @@index([deadline])
   @@index([isActive])
+  @@index([publicationStatus])
+  @@index([categoryId])
 }
 
+// 7. Scholarship Categories Table
+model ScholarshipCategory {
+  id           Int           @id @default(autoincrement())
+  name         String        @unique
+  slug         String        @unique
+  description  String?
+  icon         String?       @default("academic-cap")
+  isActive     Boolean       @default(true)
+  scholarships Scholarship[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+}
+
+// 8. Applications Table
 model Application {
-  id             Int               @id @default(autoincrement())
+  id                  Int               @id @default(autoincrement())
+  userId              Int
+  scholarshipId       Int
 
-  userId         Int
-  scholarshipId  Int
+  status              ApplicationStatus @default(PENDING)
+  coverLetter         String?
+  statementOfPurpose  String?
+  gpa                 Float?
+  documentURL         String?
+  feedback            String?
+  providerFeedback    String?
+  decisionDate        DateTime?
 
-  status         ApplicationStatus @default(PENDING)
-  coverLetter    String?
-  documentURL    String?
+  user                User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scholarship         Scholarship       @relation(fields: [scholarshipId], references: [id], onDelete: Cascade)
+  evaluations         Evaluation[]
 
-  user           User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  scholarship    Scholarship       @relation(fields: [scholarshipId], references: [id], onDelete: Cascade)
-
-  appliedAt      DateTime          @default(now())
-  updatedAt      DateTime          @updatedAt
+  appliedAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
 
   @@unique([userId, scholarshipId])
   @@index([userId])
@@ -150,39 +340,209 @@ model Application {
   @@index([status])
 }
 
+// 9. Documents Table
+model Document {
+  id                Int            @id @default(autoincrement())
+  studentId         Int
+  title             String
+  documentType      DocumentType   @default(OTHER)
+  fileUrl           String
+  fileName          String
+  fileSize          String?
+  mimeType          String?
+  status            DocumentStatus @default(UPLOADED)
+  verificationNotes String?
+  verifiedById      Int?
+  verifiedAt        DateTime?
+
+  student           User           @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  @@index([studentId])
+  @@index([status])
+  @@index([documentType])
+}
+
+// 10. Recommendation Requests Table
+model RecommendationRequest {
+  id              Int                         @id @default(autoincrement())
+  studentId       Int
+  recommenderId   Int
+  scholarshipId   Int?
+  title           String
+  details         String
+  deadline        DateTime
+  status          RecommendationRequestStatus @default(PENDING)
+  responseMessage String?
+  letterText      String?
+  letterFilePath  String?
+  letterFileName  String?
+  submittedAt     DateTime?
+
+  student         User                        @relation("RecommendationRequestStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  recommender     User                        @relation("RecommendationRequestRecommender", fields: [recommenderId], references: [id], onDelete: Cascade)
+  scholarship     Scholarship?                @relation(fields: [scholarshipId], references: [id], onDelete: SetNull)
+  letter          RecommendationLetter?
+
+  createdAt       DateTime                    @default(now())
+  updatedAt       DateTime                    @updatedAt
+
+  @@index([studentId])
+  @@index([recommenderId])
+  @@index([scholarshipId])
+  @@index([status])
+}
+
+// 11. Recommendation Letters Table (Confidential)
+model RecommendationLetter {
+  id             Int                   @id @default(autoincrement())
+  requestId      Int                   @unique
+  recommenderId  Int
+  studentId      Int
+  scholarshipId  Int?
+  letterContent  String
+  pdfUrl         String?
+  fileName       String?
+  rating         Int?                  @default(5)
+  strengths      String?
+  isConfidential Boolean               @default(true)
+  submittedAt    DateTime              @default(now())
+
+  request        RecommendationRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  recommender    User                  @relation("RecommenderLetters", fields: [recommenderId], references: [id], onDelete: Cascade)
+  student        User                  @relation("StudentLetters", fields: [studentId], references: [id], onDelete: Cascade)
+  scholarship    Scholarship?          @relation(fields: [scholarshipId], references: [id], onDelete: SetNull)
+
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+
+  @@index([recommenderId])
+  @@index([studentId])
+  @@index([scholarshipId])
+}
+
+// 12. Notifications Table
+model Notification {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  title     String
+  message   String
+  type      String   @default("INFO") // INFO, SUCCESS, WARNING, APPLICATION, RECOMMENDATION
+  isRead    Boolean  @default(false)
+  link      String?
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([isRead])
+}
+
+// 13. Evaluations Table
+model Evaluation {
+  id                   Int         @id @default(autoincrement())
+  applicationId        Int
+  evaluatorId          Int
+  scoreAcademic        Float?
+  scoreNeed            Float?
+  scoreLeadership      Float?
+  overallScore         Float?
+  comments             String?
+  recommendationStatus String?     // RECOMMENDED, HIGHLY_RECOMMENDED, NOT_RECOMMENDED
+
+  application          Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  evaluator            User        @relation("EvaluationsWritten", fields: [evaluatorId], references: [id], onDelete: Cascade)
+
+  evaluatedAt          DateTime    @default(now())
+  updatedAt            DateTime    @updatedAt
+
+  @@index([applicationId])
+  @@index([evaluatorId])
+}
+
+// 14. Reports Table
+model Report {
+  id          Int      @id @default(autoincrement())
+  title       String
+  reportType  String   // APPLICATION_SUMMARY, AWARD_DISTRIBUTION, AUDIT_SUMMARY, SCHOLARSHIP_STATS
+  generatedBy Int?
+  filters     String?  // JSON string of filters applied
+  dataSummary String?  // JSON string of aggregated figures
+  fileUrl     String?
+
+  generator   User?    @relation("ReportsGenerated", fields: [generatedBy], references: [id], onDelete: SetNull)
+
+  createdAt   DateTime @default(now())
+
+  @@index([generatedBy])
+  @@index([reportType])
+}
+
+// 15. Audit Logs Table (AdminActivity)
+model AdminActivity {
+  id         Int      @id @default(autoincrement())
+  actorId    Int?
+  action     String
+  entityType String
+  entityId   Int?
+  details    String?
+
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  createdAt  DateTime @default(now())
+
+  @@index([actorId])
+  @@index([createdAt])
+}
+
+// 16. System Settings Table
+model SystemSetting {
+  key         String   @id
+  value       String
+  category    String?  @default("GENERAL")
+  description String?
+  isPublic    Boolean  @default(false)
+  updatedById Int?
+
+  updatedBy   User?    @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+  updatedAt   DateTime @updatedAt
+}
+
+// Additional Supporting Models
 model SavedScholarship {
-  id             Int          @id @default(autoincrement())
+  id            Int         @id @default(autoincrement())
+  userId        Int
+  scholarshipId Int
 
-  userId         Int
-  scholarshipId  Int
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scholarship   Scholarship @relation(fields: [scholarshipId], references: [id], onDelete: Cascade)
 
-  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  scholarship    Scholarship  @relation(fields: [scholarshipId], references: [id], onDelete: Cascade)
-
-  createdAt      DateTime     @default(now())
+  createdAt     DateTime    @default(now())
 
   @@unique([userId, scholarshipId])
   @@index([userId])
   @@index([scholarshipId])
 }
 
-model Recommendation {
-  id             Int                  @id @default(autoincrement())
+model Complaint {
+  id          Int                 @id @default(autoincrement())
+  reporterId  Int?
+  targetType  ComplaintTargetType @default(OTHER)
+  targetId    Int?
+  subject     String
+  description String
+  status      ComplaintStatus     @default(OPEN)
+  adminNote   String?
+  handledById Int?
 
-  userId         Int
-  scholarshipId  Int
+  reporter    User?               @relation("ComplaintReporter", fields: [reporterId], references: [id], onDelete: SetNull)
+  handledBy   User?               @relation("ComplaintHandler", fields: [handledById], references: [id], onDelete: SetNull)
 
-  score          Float
-  status         RecommendationStatus @default(ACTIVE)
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
 
-  user           User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
-  scholarship    Scholarship          @relation(fields: [scholarshipId], references: [id], onDelete: Cascade)
-
-  createdAt      DateTime             @default(now())
-  updatedAt      DateTime             @updatedAt
-
-  @@unique([userId, scholarshipId])
-  @@index([userId])
-  @@index([scholarshipId])
-  @@index([score])
+  @@index([status])
+  @@index([reporterId])
 }

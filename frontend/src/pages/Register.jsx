@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import api from "../api";
 import { getHomePathForRole, useAuth } from "../context/AuthContext";
+import registerBackgroundImage from "../assets/register-background.png";
+import { getProviderDomainStatus } from "../utils/providerVerification";
 
 /* ============================================================
    Helpers and rules
@@ -118,7 +120,7 @@ const PASSWORD_RULES = [
 function getStrength(passed) {
   if (passed <= 3) return { label: "Weak", bar: "bg-red-500", text: "text-red-600" };
   if (passed <= 5) return { label: "Fair", bar: "bg-orange-500", text: "text-orange-600" };
-  if (passed <= 7) return { label: "Good", bar: "bg-accent-500", text: "text-accent-600" };
+  if (passed <= 7) return { label: "Good", bar: "bg-[#c58d62]", text: "text-[#9a6848]" };
   return { label: "Strong", bar: "bg-emerald-500", text: "text-emerald-600" };
 }
 
@@ -175,6 +177,29 @@ function validate(form) {
     errors.email = "That email address does not look right.";
   }
 
+  if (form.role === "ORGANIZER") {
+    if (!form.orgName.trim()) {
+      errors.orgName = "Please enter your organization name.";
+    } else if (form.orgName.trim().length < 2) {
+      errors.orgName = "Organization name must be at least 2 characters.";
+    }
+
+    if (!form.officialEmail.trim()) {
+      errors.officialEmail = "Please enter your official organization email.";
+    } else if (!EMAIL_REGEX.test(form.officialEmail.trim())) {
+      errors.officialEmail = "That official email address does not look right.";
+    }
+
+    if (!form.website.trim()) {
+      errors.website = "Please enter your organization website.";
+    }
+
+    Object.assign(
+      errors,
+      getProviderDomainErrors(form.officialEmail, form.website)
+    );
+  }
+
   // Fayda National ID validation
   if (!cleanFayda) {
     errors.faydaId = "Please enter your Fayda ID (National ID).";
@@ -201,8 +226,25 @@ function validate(form) {
   return errors;
 }
 
+function getProviderDomainErrors(email, website) {
+  const status = getProviderDomainStatus(email, website);
+  if (status.state === "incomplete" || status.state === "matched") return {};
+  if (status.state === "invalid-website") return { website: status.message };
+  return { officialEmail: status.message };
+}
+
 // Field order, used to jump to the first problem when submitting
-const FIELD_ORDER = ["name", "email", "faydaId", "password", "confirmPassword", "accepted"];
+const FIELD_ORDER = [
+  "name",
+  "email",
+  "orgName",
+  "officialEmail",
+  "website",
+  "faydaId",
+  "password",
+  "confirmPassword",
+  "accepted",
+];
 
 const ROLES = {
   STUDENT: {
@@ -263,6 +305,9 @@ function Register() {
     role: "STUDENT",
     name: "",
     email: "",
+    orgName: "",
+    officialEmail: "",
+    website: "",
     faydaId: "",
     password: "",
     confirmPassword: "",
@@ -286,6 +331,12 @@ function Register() {
   const passedRules = PASSWORD_RULES.filter((rule) => rule.test(form.password, form)).length;
   const strength = getStrength(passedRules);
   const emailSuggestion = EMAIL_REGEX.test(form.email.trim()) ? suggestEmail(form.email) : "";
+  const providerDomainErrors = getProviderDomainErrors(form.officialEmail, form.website);
+  const providerDomainsMatch =
+    form.role === "ORGANIZER" &&
+    EMAIL_REGEX.test(form.officialEmail.trim()) &&
+    Boolean(form.website.trim()) &&
+    Object.keys(providerDomainErrors).length === 0;
 
   // Show a field's error only after it was visited (or Create account was pressed)
   function fieldError(field) {
@@ -375,13 +426,22 @@ function Register() {
 
     try {
       const endpoint =
-        form.role === "ORGANIZER" ? "/auth/register-organizer" : "/auth/register";
+        form.role === "ORGANIZER"
+          ? "/auth/register-provider"
+          : "/auth/register";
 
       const cleanFayda = form.faydaId.replace(/\s+/g, "");
 
       const response = await api.post(endpoint, {
         name: form.name.trim(),
         email: form.email.trim(),
+        ...(form.role === "ORGANIZER"
+          ? {
+              orgName: form.orgName.trim(),
+              officialEmail: form.officialEmail.trim(),
+              website: form.website.trim(),
+            }
+          : {}),
         password: form.password,
         faydaId: cleanFayda,
       });
@@ -418,28 +478,45 @@ function Register() {
 
   const nameError = fieldError("name");
   const emailError = emailTaken ? "" : fieldError("email");
+  const orgNameError = fieldError("orgName");
+  const officialEmailError =
+    form.role === "ORGANIZER" && (touched.officialEmail || form.officialEmail)
+      ? errors.officialEmail || ""
+      : "";
+  const websiteError =
+    form.role === "ORGANIZER" && (touched.website || form.website)
+      ? errors.website || ""
+      : "";
   const faydaError = fieldError("faydaId");
   const passwordError = fieldError("password");
   const confirmError = fieldError("confirmPassword");
   const acceptedError = fieldError("accepted");
 
   return (
-    <main className="bg-hero relative flex min-h-[calc(100vh-4rem)] items-center justify-center overflow-hidden px-4 py-12">
+    <main className="relative flex min-h-[calc(100vh-4rem)] items-center justify-center overflow-hidden px-4 py-12">
+      <img
+        src={registerBackgroundImage}
+        alt="Graduation cap, books and flowers by a sunny window"
+        className="absolute inset-0 h-full w-full object-cover"
+      />
+      <div className="absolute inset-0 bg-[#5a4436]/20 backdrop-blur-[1px]" />
+      <div className="absolute inset-0 bg-gradient-to-r from-[#5a4436]/20 via-transparent to-[#f3d3ad]/10" />
+
       {/* Soft floating shapes */}
-      <div className="animate-float pointer-events-none absolute -top-20 -left-16 h-72 w-72 rounded-full bg-brand-300/30 blur-3xl" />
+      <div className="animate-float pointer-events-none absolute -top-20 -left-16 h-72 w-72 rounded-full bg-[#d7b38f]/25 blur-3xl" />
       <div
-        className="animate-float pointer-events-none absolute -right-16 -bottom-20 h-80 w-80 rounded-full bg-accent-400/20 blur-3xl"
+        className="animate-float pointer-events-none absolute -right-16 -bottom-20 h-80 w-80 rounded-full bg-[#f1b79a]/20 blur-3xl"
         style={{ animationDelay: "2.5s" }}
       />
 
-      <div className="reveal relative w-full max-w-xl">
+      <div className="reveal relative z-10 w-full max-w-xl">
         <div className="overflow-hidden rounded-3xl border border-white/70 bg-white shadow-lift">
           {/* Header */}
-          <div className="bg-gradient-to-r from-brand-700 via-brand-600 to-violet-600 px-8 py-8 text-white">
+          <div className="bg-gradient-to-r from-[#6f4e39] via-[#967052] to-[#c09a75] px-8 py-8 text-white">
             <h1 className="text-3xl font-extrabold tracking-tight text-white">
               Create your account
             </h1>
-            <p className="mt-2 text-brand-100">
+            <p className="mt-2 text-[#fff7ed]">
               Join ScholarMatch. It takes less than a minute.
             </p>
           </div>
@@ -469,13 +546,13 @@ function Register() {
                       aria-pressed={selected}
                       className={`flex cursor-pointer items-center gap-3 rounded-2xl border-2 p-3.5 text-left transition duration-200 ${
                         selected
-                          ? "border-brand-500 bg-brand-50 shadow-soft"
-                          : "border-slate-200 bg-white hover:border-brand-200"
+                          ? "border-[#a77b5a] bg-[#fdf4e8] shadow-soft"
+                          : "border-slate-200 bg-white hover:border-[#d3b79a]"
                       }`}
                     >
                       <span
                         className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-                          selected ? "bg-brand-600 text-white" : "bg-slate-100 text-slate-500"
+                          selected ? "bg-[#8b6247] text-white" : "bg-[#f7efe5] text-slate-500"
                         }`}
                       >
                         <Icon path={item.icon} />
@@ -559,7 +636,7 @@ function Register() {
                     <button
                       type="button"
                       onClick={useSuggestion}
-                      className="cursor-pointer font-semibold text-brand-600 underline"
+                      className="cursor-pointer font-semibold text-[#8b6247] underline"
                     >
                       {emailSuggestion}
                     </button>
@@ -568,6 +645,81 @@ function Register() {
                 )}
               </div>
             </div>
+
+            {form.role === "ORGANIZER" && (
+              <section className="space-y-4 rounded-2xl border border-[#eadfd2] bg-[#fffcf8] p-4 sm:p-5" aria-labelledby="provider-organization-details">
+                <div>
+                  <h2 id="provider-organization-details" className="text-sm font-bold text-slate-900">
+                    Organization details
+                  </h2>
+                  <p className="mt-1 text-xs leading-5 text-slate-500">
+                    Use an official organization email and a website on the same domain.
+                  </p>
+                </div>
+
+                <div>
+                  <label htmlFor="orgName" className="label">Organization name</label>
+                  <input
+                    id="orgName"
+                    name="orgName"
+                    type="text"
+                    autoComplete="organization"
+                    value={form.orgName}
+                    onChange={handleChange}
+                    onBlur={handleBlur}
+                    placeholder="University of Gondar"
+                    aria-invalid={Boolean(orgNameError)}
+                    aria-describedby={orgNameError ? "orgName-error" : undefined}
+                    className={`input py-3 ${orgNameError ? "border-red-400" : ""}`}
+                  />
+                  <FieldError id="orgName-error">{orgNameError}</FieldError>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="officialEmail" className="label">Official organization email</label>
+                    <input
+                      id="officialEmail"
+                      name="officialEmail"
+                      type="email"
+                      autoComplete="email"
+                      value={form.officialEmail}
+                      onChange={handleChange}
+                      onBlur={handleBlur}
+                      placeholder="admissions@uog.edu.et"
+                      aria-invalid={Boolean(officialEmailError)}
+                      aria-describedby={officialEmailError ? "officialEmail-error" : undefined}
+                      className={`input py-3 ${officialEmailError ? "border-red-400" : ""}`}
+                    />
+                    <FieldError id="officialEmail-error">{officialEmailError}</FieldError>
+                  </div>
+                  <div>
+                    <label htmlFor="website" className="label">Official organization website</label>
+                    <input
+                      id="website"
+                      name="website"
+                      type="url"
+                      autoComplete="url"
+                      value={form.website}
+                      onChange={handleChange}
+                      onBlur={handleBlur}
+                      placeholder="https://www.uog.edu.et"
+                      aria-invalid={Boolean(websiteError)}
+                      aria-describedby={websiteError ? "website-error" : undefined}
+                      className={`input py-3 ${websiteError ? "border-red-400" : ""}`}
+                    />
+                    <FieldError id="website-error">{websiteError}</FieldError>
+                  </div>
+                </div>
+
+                {providerDomainsMatch && (
+                  <p className="flex items-center gap-2 text-xs font-medium text-emerald-700" role="status">
+                    <span aria-hidden="true">✓</span>
+                    Official email domain matches the organization website.
+                  </p>
+                )}
+              </section>
+            )}
 
             {/* Fayda ID (National ID) */}
             <div>
@@ -610,7 +762,7 @@ function Register() {
                 <button
                   type="button"
                   onClick={fillGeneratedPassword}
-                  className="cursor-pointer text-xs font-semibold text-brand-600 transition hover:text-brand-800 hover:underline"
+                  className="cursor-pointer text-xs font-semibold text-[#8b6247] transition hover:text-[#68472f] hover:underline"
                 >
                   Suggest a strong password
                 </button>
@@ -641,14 +793,14 @@ function Register() {
                 <button
                   type="button"
                   onClick={() => setShowPassword((show) => !show)}
-                  className="absolute inset-y-0 right-3 cursor-pointer text-xs font-semibold text-slate-500 transition hover:text-brand-600"
+                  className="absolute inset-y-0 right-3 cursor-pointer text-xs font-semibold text-slate-500 transition hover:text-[#8b6247]"
                 >
                   {showPassword ? "Hide" : "Show"}
                 </button>
               </div>
 
               {capsLock && (
-                <p className="animate-pop mt-1.5 text-xs font-medium text-accent-600">
+                <p className="animate-pop mt-1.5 text-xs font-medium text-[#a86f48]">
                   Caps Lock is on
                 </p>
               )}
@@ -657,7 +809,7 @@ function Register() {
                 <button
                   type="button"
                   onClick={copyPassword}
-                  className="animate-pop mt-1.5 cursor-pointer text-xs font-semibold text-slate-500 hover:text-brand-600"
+                  className="animate-pop mt-1.5 cursor-pointer text-xs font-semibold text-slate-500 hover:text-[#8b6247]"
                 >
                   Copy password
                 </button>
@@ -763,7 +915,8 @@ function Register() {
                   checked={form.accepted}
                   onChange={handleChange}
                   onBlur={handleBlur}
-                  className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-slate-300 accent-brand-600"
+                  className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-slate-300"
+                  style={{ accentColor: "#8b6247" }}
                 />
                 I confirm that the information I provide is accurate and that I will use
                 ScholarMatch responsibly.
@@ -771,7 +924,11 @@ function Register() {
               <FieldError id="accepted-error">{acceptedError}</FieldError>
             </div>
 
-            <button type="submit" disabled={loading} className="btn-primary w-full py-3 text-base">
+            <button
+              type="submit"
+              disabled={loading}
+              className="btn-primary w-full bg-[#8b6247]! py-3 text-base hover:bg-[#745039]! active:bg-[#623e29]! focus:ring-[#a77b5a]!"
+            >
               {loading ? (
                 <>
                   <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
@@ -784,9 +941,9 @@ function Register() {
           </form>
         </div>
 
-        <p className="mt-6 text-center text-sm text-slate-600">
+        <p className="mt-6 text-center text-sm font-medium text-white drop-shadow">
           Already have an account?{" "}
-          <Link to="/login" className="font-semibold text-brand-600 hover:underline">
+          <Link to="/login" className="font-semibold text-[#fff7ed] underline decoration-[#d3b79a] underline-offset-4">
             Sign in
           </Link>
         </p>

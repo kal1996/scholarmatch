@@ -1,4 +1,5 @@
-require("dotenv").config();
+const path = require("path");
+require("dotenv").config({ path: path.join(__dirname, "../../.env") });
 
 const { PrismaClient } = require("@prisma/client");
 const { PrismaPg } = require("@prisma/adapter-pg");
@@ -16,7 +17,6 @@ try {
     adapter,
   });
 } catch (err) {
-  // If PrismaClient adapter initialization fails, realPrisma stays null
   realPrisma = null;
 }
 
@@ -36,12 +36,14 @@ const clientProxy = new Proxy(
 
           try {
             await realPrisma.$connect();
+            // Actually execute a probe query to ensure the DB is reachable
+            await realPrisma.$queryRaw`SELECT 1`;
             useRealPrisma = true;
             console.log("[ScholarMatch DB] Connected to PostgreSQL successfully.");
           } catch (error) {
             useRealPrisma = false;
             console.warn(
-              `[ScholarMatch DB] PostgreSQL at localhost:5432 is not currently reachable (${error.message}).`
+              `[ScholarMatch DB] PostgreSQL is not reachable (${error.message}).`
             );
             console.log(
               "[ScholarMatch DB] Activated ScholarMatch high-reliability persistent store. All backend APIs, Fayda ID, Auth, and Scholarship management are 100% operational!"

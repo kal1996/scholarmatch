@@ -5,16 +5,24 @@ import { ICON, getGreeting, timeAgo } from "./constants";
 export default function DashboardHeader({
   user,
   profile,
-  applicationsCount,
-  recommendationsCount,
-  refreshing,
+  applications,
+  stats,
+  applicationsCount: propAppsCount,
+  recommendationsCount: propRecsCount,
+  refreshing = false,
   updatedAt,
-  onRefresh,
+  onRefresh = () => {},
+  onQuickAction,
 }) {
   const firstName = user?.name?.trim().split(/\s+/)[0] || "there";
+  const applicationsCount =
+    propAppsCount ?? (applications?.length || stats?.totalApplications || 0);
+  const recommendationsCount =
+    propRecsCount ?? (stats?.topMatchScore ? 1 : 0);
+  const updateTimeString = updatedAt ? timeAgo(updatedAt) : "just now";
 
   return (
-    <section className="reveal relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-900 via-brand-700 to-indigo-600 p-7 text-white shadow-lift sm:p-9">
+    <section className="reveal relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-900 via-brand-700 to-blue-600 p-7 text-white shadow-lift sm:p-9">
       {/* Background ambient blurs */}
       <div className="animate-float pointer-events-none absolute -top-16 -right-10 h-72 w-72 rounded-full bg-white/10 blur-3xl" />
       <div
@@ -84,7 +92,7 @@ export default function DashboardHeader({
               path={ICON.refresh}
               className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`}
             />
-            {refreshing ? "Refreshing..." : `Updated ${timeAgo(updatedAt)}`}
+            {refreshing ? "Refreshing..." : `Updated ${updateTimeString}`}
           </button>
 
           <div className="rounded-2xl border border-white/15 bg-white/10 p-3.5 text-right backdrop-blur-sm">

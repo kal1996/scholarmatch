@@ -1,0 +1,36 @@
+DO $$
+BEGIN
+    CREATE TYPE "DocumentStatus" AS ENUM (
+        'UPLOADED',
+        'PENDING_VERIFICATION',
+        'VERIFIED',
+        'REJECTED',
+        'RESUBMISSION_REQUIRED'
+    );
+EXCEPTION
+    WHEN duplicate_object THEN NULL;
+END $$;
+
+DO $$
+BEGIN
+    CREATE TYPE "DocumentType" AS ENUM (
+        'ACADEMIC_TRANSCRIPT',
+        'ENROLLMENT_CERTIFICATE',
+        'CURRICULUM_VITAE',
+        'PERSONAL_STATEMENT',
+        'ACADEMIC_CERTIFICATE',
+        'IDENTITY_DOCUMENT',
+        'AWARDS_ACHIEVEMENTS',
+        'FINANCIAL_NEED',
+        'OTHER'
+    );
+EXCEPTION
+    WHEN duplicate_object THEN NULL;
+END $$;
+
+ALTER TYPE "ApplicationStatus" ADD VALUE IF NOT EXISTS 'DRAFT';
+ALTER TYPE "ApplicationStatus" ADD VALUE IF NOT EXISTS 'SUBMITTED';
+ALTER TYPE "ApplicationStatus" ADD VALUE IF NOT EXISTS 'MORE_INFO_REQUIRED';
+ALTER TYPE "ApplicationStatus" ADD VALUE IF NOT EXISTS 'APPROVED';
+ALTER TYPE "ComplaintTargetType" ADD VALUE IF NOT EXISTS 'DOCUMENT';
+ALTER TYPE "RecommendationRequestStatus" ADD VALUE IF NOT EXISTS 'IN_PROGRESS';

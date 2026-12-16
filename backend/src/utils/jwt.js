@@ -1,5 +1,8 @@
 const jwt = require("jsonwebtoken");
 
+const JWT_SECRET =
+  process.env.JWT_SECRET || "scholarmatch_super_secret_key_change_this";
+
 function generateToken(user) {
   return jwt.sign(
     {
@@ -7,7 +10,7 @@ function generateToken(user) {
       email: user.email,
       role: user.role,
     },
-    process.env.JWT_SECRET,
+    JWT_SECRET,
     {
       expiresIn: "7d",
     }

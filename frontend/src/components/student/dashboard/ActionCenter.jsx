@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import Icon from "./Icon";
 import { ICON } from "./constants";
@@ -23,8 +24,66 @@ const TIP_TONES = {
   },
 };
 
-export default function ActionCenter({ items, hiddenCount, onDismiss, onRestore }) {
-  if (items.length === 0 && hiddenCount === 0) {
+export default function ActionCenter({
+  items,
+  hiddenCount = 0,
+  onDismiss = () => {},
+  onRestore = () => {},
+  profile,
+  applications = [],
+  recommendations = [],
+  onAction = () => {},
+}) {
+  const resolvedItems = useMemo(() => {
+    if (Array.isArray(items)) return items;
+
+    const list = [];
+
+    // Profile completion recommendation
+    if (!profile?.university || !profile?.gpa || !profile?.major) {
+      list.push({
+        key: "complete_profile",
+        title: "Complete Academic Profile",
+        text: "Add your university, major, and GPA to unlock accurate personalized scholarship matches.",
+        tone: "urgent",
+        actionLabel: "Update Profile",
+        onAction: () => onAction("academic"),
+      });
+    }
+
+    // First application prompt
+    if (applications.length === 0) {
+      list.push({
+        key: "start_application",
+        title: "Explore Matched Scholarships",
+        text: "Browse verified scholarships that match your academic eligibility and start your application.",
+        tone: "info",
+        actionLabel: "Find Scholarships",
+        onAction: () => onAction("explore"),
+      });
+    }
+
+    // Top match prompt
+    if (recommendations.length > 0) {
+      const topRec = recommendations[0];
+      if (topRec.score >= 80) {
+        list.push({
+          key: `match_${topRec.scholarship?.id || "top"}`,
+          title: `High Match: ${topRec.scholarship?.title || "Featured Scholarship"}`,
+          text: `You have an ${topRec.score}% match for this opportunity based on your credentials.`,
+          tone: "good",
+          actionLabel: "View Matches",
+          onAction: () => onAction("matches"),
+        });
+      }
+    }
+
+    return list;
+  }, [items, profile, applications, recommendations, onAction]);
+
+  const activeItems = resolvedItems || [];
+
+  if (activeItems.length === 0 && hiddenCount === 0) {
     return null;
   }
 
@@ -36,9 +95,9 @@ export default function ActionCenter({ items, hiddenCount, onDismiss, onRestore 
             <Icon path={ICON.bolt} className="h-4 w-4" />
           </span>
           <h2 className="font-display text-lg font-bold text-slate-900">Needs Your Attention</h2>
-          {items.length > 0 && (
+          {activeItems.length > 0 && (
             <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-bold text-red-700">
-              {items.length}
+              {activeItems.length}
             </span>
           )}
         </div>
@@ -54,7 +113,7 @@ export default function ActionCenter({ items, hiddenCount, onDismiss, onRestore 
         )}
       </div>
 
-      {items.length === 0 ? (
+      {activeItems.length === 0 ? (
         <div className="flex items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 text-emerald-800">
           <Icon path={ICON.check} className="h-5 w-5 shrink-0 text-emerald-600" />
           <p className="text-sm font-medium">
@@ -63,7 +122,7 @@ export default function ActionCenter({ items, hiddenCount, onDismiss, onRestore 
         </div>
       ) : (
         <ul className="grid gap-3 md:grid-cols-2">
-          {items.map((item) => {
+          {activeItems.map((item) => {
             const tone = TIP_TONES[item.tone] || TIP_TONES.info;
 
             return (

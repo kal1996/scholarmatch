@@ -1,40 +1,114 @@
-const http = require("http");
+const path = require("path");
+require("dotenv").config({ path: path.join(__dirname, ".env") });
+const { Readable } = require("stream");
 const app = require("./src/app");
 const prisma = require("./src/utils/prisma");
 
+// Stream-based in-memory Express dispatcher
+function dispatch(app, { method = "GET", url = "/", headers = {}, body = null }) {
+  return new Promise((resolve) => {
+    const rawBody = body ? JSON.stringify(body) : "";
+    const req = Readable.from(rawBody ? [Buffer.from(rawBody)] : []);
+
+    const normalizedHeaders = {};
+    for (const [k, v] of Object.entries(headers)) {
+      normalizedHeaders[k.toLowerCase()] = v;
+    }
+    if (body) {
+      normalizedHeaders["content-type"] = "application/json";
+      normalizedHeaders["content-length"] = Buffer.byteLength(rawBody);
+    }
+
+    Object.assign(req, {
+      method: method.toUpperCase(),
+      url,
+      originalUrl: url,
+      headers: normalizedHeaders,
+      get(name) {
+        return normalizedHeaders[name.toLowerCase()] || undefined;
+      },
+      header(name) {
+        return this.get(name);
+      },
+    });
+
+    const resHeaders = {};
+    let resolved = false;
+
+    const finish = (statusCode, data) => {
+      if (!resolved) {
+        resolved = true;
+        resolve({ status: statusCode, data });
+      }
+    };
+
+    const res = {
+      statusCode: 200,
+      headersSent: false,
+      status(code) {
+        this.statusCode = code;
+        return this;
+      },
+      setHeader(name, value) {
+        resHeaders[name.toLowerCase()] = value;
+      },
+      getHeader(name) {
+        return resHeaders[name.toLowerCase()];
+      },
+      set(name, value) {
+        return this.setHeader(name, value);
+      },
+      json(obj) {
+        this.headersSent = true;
+        finish(this.statusCode, obj);
+      },
+      send(data) {
+        this.headersSent = true;
+        let parsed = data;
+        try {
+          parsed = JSON.parse(data);
+        } catch (_) {}
+        finish(this.statusCode, parsed);
+      },
+      end(data) {
+        this.headersSent = true;
+        let parsed = data;
+        if (data) {
+          try {
+            parsed = JSON.parse(data);
+          } catch (_) {}
+        }
+        finish(this.statusCode, parsed || null);
+      },
+    };
+
+    app.handle(req, res, (err) => {
+      if (err) {
+        finish(500, { success: false, message: err.message });
+      } else {
+        finish(res.statusCode, null);
+      }
+    });
+  });
+}
+
 async function runTests() {
-  console.log("==================================================");
-  console.log("       STARTING SCHOLARMATCH BACKEND TEST SUITE   ");
-  console.log("==================================================");
+  console.log("======================================================================");
+  console.log("        SCHOLARMATCH FULL BACKEND FEATURE VERIFICATION SUITE         ");
+  console.log("======================================================================");
 
-  // Initialize db layer
   await prisma.$connect();
-
-  const server = http.createServer(app);
-  await new Promise((resolve) => server.listen(0, resolve));
-  const port = server.address().port;
-  const baseUrl = `http://localhost:${port}`;
-
-  console.log(`Test server running on ${baseUrl}`);
 
   let passed = 0;
   let failed = 0;
 
   async function request(path, options = {}) {
-    const url = `${baseUrl}${path}`;
-    const headers = options.headers || {};
-    if (options.body && !headers["Content-Type"]) {
-      headers["Content-Type"] = "application/json";
-    }
-
-    const res = await fetch(url, {
+    return dispatch(app, {
       method: options.method || "GET",
-      headers,
-      body: options.body ? JSON.stringify(options.body) : undefined,
+      url: path,
+      headers: options.headers || {},
+      body: options.body || null,
     });
-
-    const data = await res.json().catch(() => null);
-    return { status: res.status, data };
   }
 
   function assert(testName, condition, details = "") {
@@ -48,218 +122,484 @@ async function runTests() {
   }
 
   try {
-    // 1. Health check
-    const health = await request("/api/health");
-    assert("Health check returns 200", health.status === 200 && health.data?.status === "ok");
+    // -------------------------------------------------------------
+    // FEATURE 1: System Health & Base Endpoints
+    // -------------------------------------------------------------
+    console.log("\n--- [Step 1] System Health & Base Endpoints ---");
+    const rootRes = await request("/");
+    assert("Root API '/' returns 200 & status ok", rootRes.status === 200 && rootRes.data?.status === "ok");
 
-    // 2. Public scholarships list
-    const scholarships = await request("/api/scholarships");
+    const healthRes = await request("/api/health");
+    assert(
+      "Health endpoint '/api/health' returns uptime & status",
+      healthRes.status === 200 && healthRes.data?.status === "ok" && typeof healthRes.data?.uptime === "number"
+    );
+
+    // -------------------------------------------------------------
+    // FEATURE 2: Public Scholarship Catalog & Filtering
+    // -------------------------------------------------------------
+    console.log("\n--- [Step 2] Public Scholarship Discovery & Filtering ---");
+    const publicList = await request("/api/scholarships");
     assert(
       "Public scholarships returns list with items",
-      scholarships.status === 200 && scholarships.data?.scholarships?.length > 0,
-      `count: ${scholarships.data?.scholarships?.length}`
+      publicList.status === 200 && publicList.data?.scholarships?.length > 0,
+      `Count: ${publicList.data?.scholarships?.length}`
     );
 
-    // 3. Single scholarship by id
-    const single = await request("/api/scholarships/1");
+    const filteredByCountry = await request("/api/scholarships?country=Ethiopia");
     assert(
-      "Get scholarship #1 returns correct details",
-      single.status === 200 && single.data?.scholarship?.id === 1,
-      `id: ${single.data?.scholarship?.id}`
+      "Filter scholarships by country (Ethiopia)",
+      filteredByCountry.status === 200 &&
+        filteredByCountry.data?.scholarships?.every((s) => s.country?.toLowerCase() === "ethiopia")
     );
 
-    // 4. Student registration with Fayda ID
-    const studentEmail = `student_test_${Date.now()}@example.com`;
+    const filteredBySearch = await request("/api/scholarships?search=Mastercard");
+    assert(
+      "Search scholarships by keyword 'Mastercard'",
+      filteredBySearch.status === 200 && filteredBySearch.data?.scholarships?.length > 0
+    );
+
+    const singleScholarship = await request("/api/scholarships/1");
+    assert(
+      "Get scholarship details by ID #1",
+      singleScholarship.status === 200 && singleScholarship.data?.scholarship?.id === 1
+    );
+
+    // -------------------------------------------------------------
+    // FEATURE 3: Student Authentication with Fayda ID
+    // -------------------------------------------------------------
+    console.log("\n--- [Step 3] Student Authentication & Fayda ID ---");
+    const uniqueStudentEmail = `student_step_${Date.now()}@example.com`;
     const regStudent = await request("/api/auth/register", {
       method: "POST",
       body: {
-        name: "Dawit Wolde",
-        email: studentEmail,
+        name: "Yonas Tadesse",
+        email: uniqueStudentEmail,
         password: "SecurePassword123!",
-        faydaId: "9876 5432 1098",
+        faydaId: "1234 5678 9876",
       },
     });
     assert(
       "Student registration succeeds with Fayda ID",
       regStudent.status === 201 &&
-        regStudent.data?.token &&
-        regStudent.data?.user?.faydaId === "9876 5432 1098",
+        Boolean(regStudent.data?.token) &&
+        regStudent.data?.user?.faydaId === "1234 5678 9876",
       JSON.stringify(regStudent.data)
     );
 
     const studentToken = regStudent.data?.token;
     const studentAuthHeader = { Authorization: `Bearer ${studentToken}` };
 
-    // 5. Student login
     const loginStudent = await request("/api/auth/login", {
       method: "POST",
       body: {
-        email: studentEmail,
+        email: uniqueStudentEmail,
         password: "SecurePassword123!",
       },
     });
     assert(
-      "Student login succeeds with valid token",
+      "Student login validates password and issues JWT token",
       loginStudent.status === 200 && Boolean(loginStudent.data?.token)
     );
 
-    // 6. User profile me endpoint
-    const me = await request("/api/users/me", { headers: studentAuthHeader });
+    const meRes = await request("/api/users/me", { headers: studentAuthHeader });
     assert(
-      "Get /api/users/me returns authenticated student with Fayda ID",
-      me.status === 200 && me.data?.user?.faydaId === "9876 5432 1098"
+      "Get /api/users/me returns authenticated student account details",
+      meRes.status === 200 && meRes.data?.user?.email === uniqueStudentEmail
     );
 
-    // 7. Student profile update
-    const updateProfile = await request("/api/profile", {
+    // -------------------------------------------------------------
+    // FEATURE 4: Student Academic Profile Management
+    // -------------------------------------------------------------
+    console.log("\n--- [Step 4] Student Academic Profile Management ---");
+    const updateProfileRes = await request("/api/profile", {
       method: "PUT",
       headers: studentAuthHeader,
       body: {
         university: "Addis Ababa University",
-        major: "Computer Science",
+        major: "Software Engineering",
         degreeLevel: "BACHELOR",
-        gpa: 3.9,
-        graduationYear: 2027,
+        gpa: 3.85,
+        graduationYear: 2026,
         country: "Ethiopia",
-        phone: "+251911998877",
-        skills: "Python, AI, React",
+        phone: "+251912345678",
+        skills: "Python, JavaScript, Machine Learning",
+        interests: "AI, FinTech",
       },
     });
     assert(
-      "Update student profile returns 200 with saved data",
-      updateProfile.status === 200 && updateProfile.data?.profile?.gpa === 3.9
+      "Update student academic profile returns 200 with saved GPA and Major",
+      updateProfileRes.status === 200 &&
+        updateProfileRes.data?.profile?.gpa === 3.85 &&
+        updateProfileRes.data?.profile?.major === "Software Engineering"
     );
 
-    // 8. Get student profile
-    const getProfile = await request("/api/profile", { headers: studentAuthHeader });
+    const getProfileRes = await request("/api/profile", { headers: studentAuthHeader });
     assert(
-      "Get student profile retrieves updated GPA and University",
-      getProfile.status === 200 &&
-        getProfile.data?.profile?.university === "Addis Ababa University"
+      "Get student profile returns populated academic data",
+      getProfileRes.status === 200 &&
+        getProfileRes.data?.profile?.university === "Addis Ababa University"
     );
 
-    // 9. Recommendations
-    const recs = await request("/api/recommendations", { headers: studentAuthHeader });
+    // -------------------------------------------------------------
+    // FEATURE 5: AI / Algorithmic Smart Recommendations
+    // -------------------------------------------------------------
+    console.log("\n--- [Step 5] Algorithmic Smart Recommendation Engine ---");
+    const recsRes = await request("/api/recommendations", { headers: studentAuthHeader });
     assert(
-      "Recommendations returns ranked matches for student profile",
-      recs.status === 200 && Array.isArray(recs.data?.recommendations) && recs.data.recommendations.length > 0,
-      `recs: ${recs.data?.recommendations?.length}`
+      "Recommendations engine computes match scores and reasons",
+      recsRes.status === 200 &&
+        Array.isArray(recsRes.data?.recommendations) &&
+        recsRes.data.recommendations.length > 0 &&
+        typeof recsRes.data.recommendations[0].score === "number" &&
+        Array.isArray(recsRes.data.recommendations[0].reasons),
+      `Top score: ${recsRes.data?.recommendations?.[0]?.score}%`
     );
 
-    // 10. Save scholarship
-    const save = await request("/api/saved-scholarships", {
+    // -------------------------------------------------------------
+    // FEATURE 6: Saved Scholarships Watchlist (Deadlines)
+    // -------------------------------------------------------------
+    console.log("\n--- [Step 6] Saved Scholarships (Watchlist & Deadlines) ---");
+    const saveRes = await request("/api/saved-scholarships", {
       method: "POST",
       headers: studentAuthHeader,
       body: { scholarshipId: 1 },
     });
-    assert("Save scholarship #1 succeeds", save.status === 201);
+    assert("Save scholarship #1 succeeds", saveRes.status === 201);
 
-    // 11. Get saved scholarships
-    const savedList = await request("/api/saved-scholarships", { headers: studentAuthHeader });
+    const duplicateSaveRes = await request("/api/saved-scholarships", {
+      method: "POST",
+      headers: studentAuthHeader,
+      body: { scholarshipId: 1 },
+    });
     assert(
-      "Get saved scholarships returns saved list",
-      savedList.status === 200 && savedList.data?.savedScholarships?.length > 0
+      "Prevent duplicate scholarship saving returns 409 Conflict",
+      duplicateSaveRes.status === 409
     );
 
-    // 12. Apply for scholarship
-    const apply = await request("/api/applications", {
+    const savedListRes = await request("/api/saved-scholarships", { headers: studentAuthHeader });
+    assert(
+      "Get saved scholarships returns student's saved list",
+      savedListRes.status === 200 && savedListRes.data?.savedScholarships?.length > 0
+    );
+
+    const deleteSavedRes = await request("/api/saved-scholarships/1", {
+      method: "DELETE",
+      headers: studentAuthHeader,
+    });
+    assert("Remove scholarship from saved list returns 200", deleteSavedRes.status === 200);
+
+    // -------------------------------------------------------------
+    // FEATURE 7: Student Application Submission & Tracking
+    // -------------------------------------------------------------
+    console.log("\n--- [Step 7] Student Application Lifecycle ---");
+    const applyRes = await request("/api/applications", {
       method: "POST",
       headers: studentAuthHeader,
       body: {
         scholarshipId: 1,
-        coverLetter: "I am passionate about studying technology and giving back to my community.",
+        coverLetter: "I am passionate about building software solutions for education.",
+        documentURL: "https://example.com/transcripts.pdf",
       },
     });
     assert(
-      "Submit application returns 201 with application status PENDING",
-      apply.status === 201 && apply.data?.application?.status === "PENDING"
+      "Submit student application returns 201 with status PENDING",
+      applyRes.status === 201 && applyRes.data?.application?.status === "PENDING"
     );
 
-    // 13. Get student applications
-    const myApps = await request("/api/applications", { headers: studentAuthHeader });
+    const duplicateApplyRes = await request("/api/applications", {
+      method: "POST",
+      headers: studentAuthHeader,
+      body: {
+        scholarshipId: 1,
+        coverLetter: "Trying again",
+      },
+    });
     assert(
-      "Get student applications contains submitted application",
-      myApps.status === 200 && myApps.data?.applications?.length > 0
+      "Prevent duplicate application submission returns 409 Conflict",
+      duplicateApplyRes.status === 409
     );
 
-    // 14. Organizer registration
-    const orgEmail = `org_test_${Date.now()}@example.com`;
-    const regOrg = await request("/api/auth/register-organizer", {
+    const myAppsRes = await request("/api/applications", { headers: studentAuthHeader });
+    assert(
+      "Get student applications returns application history",
+      myAppsRes.status === 200 && myAppsRes.data?.applications?.length > 0
+    );
+
+    const applicationId = applyRes.data?.application?.id;
+    const singleAppRes = await request(`/api/applications/${applicationId}`, {
+      headers: studentAuthHeader,
+    });
+    assert(
+      "Get single application by ID returns application details",
+      singleAppRes.status === 200 && singleAppRes.data?.application?.id === applicationId
+    );
+
+    const withdrawRes = await request(`/api/applications/${applicationId}`, {
+      method: "PUT",
+      headers: studentAuthHeader,
+      body: { status: "WITHDRAWN" },
+    });
+    assert(
+      "Student withdraw application sets status to WITHDRAWN",
+      withdrawRes.status === 200 && withdrawRes.data?.application?.status === "WITHDRAWN"
+    );
+
+    // -------------------------------------------------------------
+    // FEATURE 8: Scholarship Provider / Organizer Suite
+    // -------------------------------------------------------------
+    console.log("\n--- [Step 8] Scholarship Provider / Organizer Suite ---");
+    const orgEmail = `org_step_${Date.now()}@example.com`;
+    const regOrgRes = await request("/api/auth/register-organizer", {
       method: "POST",
       body: {
-        name: "African Tech Foundation",
+        name: "Ethiopian Youth Tech Foundation",
         email: orgEmail,
         password: "SecurePassword123!",
       },
     });
     assert(
-      "Organizer registration succeeds with ORGANIZER role",
-      regOrg.status === 201 && regOrg.data?.user?.role === "ORGANIZER"
+      "Register scholarship provider returns 201 with ORGANIZER role",
+      regOrgRes.status === 201 && regOrgRes.data?.user?.role === "ORGANIZER"
     );
 
-    const orgToken = regOrg.data?.token;
+    const orgToken = regOrgRes.data?.token;
     const orgAuthHeader = { Authorization: `Bearer ${orgToken}` };
 
-    // 15. Organizer profile setup & update
-    const orgProfile = await request("/api/organizer/profile", {
+    const updateOrgProfileRes = await request("/api/organizer/profile", {
       method: "PUT",
       headers: orgAuthHeader,
       body: {
-        organizationName: "African Tech Foundation Global",
+        organizationName: "Ethiopian Youth Tech Foundation Global",
         country: "Ethiopia",
-        description: "Supporting tech innovators in East Africa",
-        website: "https://africatech.example.com",
+        description: "Empowering upcoming youth technologists.",
+        website: "https://youthtech.org.et",
+        contactEmail: "info@youthtech.org.et",
+        phone: "+251111223344",
       },
     });
     assert(
-      "Update organizer profile returns 200 with saved organization name",
-      orgProfile.status === 200 &&
-        orgProfile.data?.profile?.organizationName === "African Tech Foundation Global"
+      "Update organizer profile succeeds",
+      updateOrgProfileRes.status === 200 &&
+        updateOrgProfileRes.data?.profile?.organizationName ===
+          "Ethiopian Youth Tech Foundation Global"
     );
 
-    // 16. Organizer create scholarship
-    const createSchol = await request("/api/organizer/scholarships", {
+    const createOrgScholarshipRes = await request("/api/organizer/scholarships", {
       method: "POST",
       headers: orgAuthHeader,
       body: {
-        title: "East Africa Future Tech Leaders Grant",
-        description: "Grant for talented software engineering students.",
+        title: "East African AI Pioneers Grant 2026",
+        description: "Comprehensive grant for emerging AI practitioners.",
         country: "Ethiopia",
         degreeLevel: "BACHELOR",
-        fieldOfStudy: "Software Engineering",
-        minimumGPA: 3.0,
-        fundingAmount: 15000,
+        fieldOfStudy: "Artificial Intelligence",
+        minimumGPA: 3.2,
+        fundingAmount: 25000,
         currency: "USD",
-        deadline: new Date(Date.now() + 30 * 86400000).toISOString(),
+        deadline: new Date(Date.now() + 60 * 86400000).toISOString(),
       },
     });
     assert(
       "Organizer create scholarship succeeds",
-      createSchol.status === 201 && Boolean(createSchol.data?.scholarship?.id)
+      createOrgScholarshipRes.status === 201 &&
+        Boolean(createOrgScholarshipRes.data?.scholarship?.id)
     );
 
-    // 17. Organizer view own scholarships
-    const orgSchols = await request("/api/organizer/scholarships", { headers: orgAuthHeader });
+    const orgScholarshipId = createOrgScholarshipRes.data?.scholarship?.id;
+
+    const orgScholarshipsRes = await request("/api/organizer/scholarships", {
+      headers: orgAuthHeader,
+    });
     assert(
-      "Organizer gets list of their posted scholarships",
-      orgSchols.status === 200 && orgSchols.data?.scholarships?.length > 0
+      "Organizer lists their posted scholarships",
+      orgScholarshipsRes.status === 200 && orgScholarshipsRes.data?.scholarships?.length > 0
     );
 
-    // 18. Organizer view applications
-    const orgApps = await request("/api/organizer/applications", { headers: orgAuthHeader });
+    const toggleStatusRes = await request(`/api/organizer/scholarships/${orgScholarshipId}`, {
+      method: "PUT",
+      headers: orgAuthHeader,
+      body: { isActive: false },
+    });
     assert(
-      "Organizer gets applications query with 200",
-      orgApps.status === 200 && Array.isArray(orgApps.data?.applications)
+      "Organizer toggles scholarship active status",
+      toggleStatusRes.status === 200 && toggleStatusRes.data?.scholarship?.isActive === false
     );
+
+    // Student applies to seeded scholarship #1 (Mastercard Foundation)
+    // Seeded organizer is user #2 with organizer profile #1
+    const seededOrgLogin = await request("/api/auth/login", {
+      method: "POST",
+      body: {
+        email: "organizer@scholarmatch.com",
+        password: "Password123!",
+      },
+    });
+    const seededOrgAuthHeader = {
+      Authorization: `Bearer ${seededOrgLogin.data?.token}`,
+    };
+
+    const orgAppsRes = await request("/api/organizer/applications", {
+      headers: seededOrgAuthHeader,
+    });
+    assert(
+      "Organizer retrieves student applications for their scholarships",
+      orgAppsRes.status === 200 &&
+        Array.isArray(orgAppsRes.data?.applications) &&
+        orgAppsRes.data.applications.length > 0
+    );
+
+    const seededAppId = orgAppsRes.data?.applications[0]?.id;
+    const reviewAppRes = await request(
+      `/api/organizer/applications/${seededAppId}/status`,
+      {
+        method: "PUT",
+        headers: seededOrgAuthHeader,
+        body: { status: "UNDER_REVIEW" },
+      }
+    );
+    assert(
+      "Organizer updates applicant review status to UNDER_REVIEW",
+      reviewAppRes.status === 200 &&
+        reviewAppRes.data?.application?.status === "UNDER_REVIEW" &&
+        Boolean(reviewAppRes.data?.application?.user?.profile)
+    );
+
+    // Test GET /api/organizer/stats
+    const orgStatsRes = await request("/api/organizer/stats", {
+      headers: seededOrgAuthHeader,
+    });
+    assert(
+      "Organizer retrieves aggregated KPI & analytics stats",
+      orgStatsRes.status === 200 &&
+        orgStatsRes.data?.hasProfile === true &&
+        typeof orgStatsRes.data?.stats?.totalScholarships === "number" &&
+        Array.isArray(orgStatsRes.data?.stats?.recentApplications)
+    );
+
+    // Test POST /api/organizer/scholarships/:id/duplicate
+    const duplicateRes = await request(`/api/organizer/scholarships/${orgScholarshipId}/duplicate`, {
+      method: "POST",
+      headers: orgAuthHeader,
+    });
+    assert(
+      "Organizer duplicates scholarship as draft",
+      duplicateRes.status === 201 &&
+        duplicateRes.data?.scholarship?.title?.includes("(Copy)") &&
+        duplicateRes.data?.scholarship?.isActive === false
+    );
+
+    // Test PUT /api/organizer/applications/bulk-status
+    const bulkStatusRes = await request("/api/organizer/applications/bulk-status", {
+      method: "PUT",
+      headers: seededOrgAuthHeader,
+      body: {
+        applicationIds: [seededAppId],
+        status: "ACCEPTED",
+      },
+    });
+    assert(
+      "Organizer bulk updates applications status to ACCEPTED",
+      bulkStatusRes.status === 200 &&
+        bulkStatusRes.data?.count >= 1 &&
+        bulkStatusRes.data?.applications?.[0]?.status === "ACCEPTED"
+    );
+
+    // Test GET /api/scholarships?provider=Mastercard includes organizer profile
+    const providerFilterRes = await request("/api/scholarships?provider=Mastercard");
+    assert(
+      "Filter scholarships by provider includes organizer details",
+      providerFilterRes.status === 200 &&
+        providerFilterRes.data?.scholarships?.length > 0 &&
+        providerFilterRes.data?.scholarships?.[0]?.organizer !== undefined
+    );
+
+    // -------------------------------------------------------------
+    // FEATURE 9: Admin Portal, Analytics & Status Control
+    // -------------------------------------------------------------
+    console.log("\n--- [Step 9] Admin Portal & Application Controls ---");
+    const adminLoginRes = await request("/api/auth/login", {
+      method: "POST",
+      body: {
+        email: "admin@scholarmatch.com",
+        password: "Password123!",
+      },
+    });
+    assert(
+      "Admin login succeeds with ADMIN role",
+      adminLoginRes.status === 200 && adminLoginRes.data?.user?.role === "ADMIN"
+    );
+
+    const adminAuthHeader = {
+      Authorization: `Bearer ${adminLoginRes.data?.token}`,
+    };
+
+    const adminAllAppsRes = await request("/api/applications/admin/all", {
+      headers: adminAuthHeader,
+    });
+    assert(
+      "Admin fetches all applications platform-wide",
+      adminAllAppsRes.status === 200 && Array.isArray(adminAllAppsRes.data?.applications)
+    );
+
+    const adminUpdateStatusRes = await request(
+      `/api/applications/admin/${seededAppId}/status`,
+      {
+        method: "PUT",
+        headers: adminAuthHeader,
+        body: { status: "ACCEPTED" },
+      }
+    );
+    assert(
+      "Admin updates application status to ACCEPTED",
+      adminUpdateStatusRes.status === 200 &&
+        adminUpdateStatusRes.data?.application?.status === "ACCEPTED"
+    );
+
+    // -------------------------------------------------------------
+    // FEATURE 10: Security, Role Guards & Error Handling
+    // -------------------------------------------------------------
+    console.log("\n--- [Step 10] Security Guards & Error Handling ---");
+    // Non-admin student trying admin route -> 403 Forbidden
+    const forbiddenRes = await request("/api/applications/admin/all", {
+      headers: studentAuthHeader,
+    });
+    assert(
+      "Student blocked from admin route with 403 Forbidden",
+      forbiddenRes.status === 403
+    );
+
+    // Unauthenticated request to protected route -> 401 Unauthorized
+    const unauthRes = await request("/api/profile");
+    assert(
+      "Unauthenticated request rejected with 401 Unauthorized",
+      unauthRes.status === 401
+    );
+
+    // Invalid login credentials -> 401
+    const invalidLoginRes = await request("/api/auth/login", {
+      method: "POST",
+      body: {
+        email: "nonexistent@scholarmatch.com",
+        password: "WrongPassword!",
+      },
+    });
+    assert(
+      "Invalid login credentials returns 401",
+      invalidLoginRes.status === 401
+    );
+
+    // 404 Route handling
+    const notFoundRes = await request("/api/non-existent-endpoint");
+    assert("Non-existent route returns 404 Not Found", notFoundRes.status === 404);
 
   } catch (err) {
-    console.error("Test execution error:", err);
+    console.error("Test execution caught unexpected error:", err);
     failed++;
   } finally {
-    server.close();
-    console.log("==================================================");
-    console.log(`  TEST RESULTS: ${passed} PASSED, ${failed} FAILED`);
-    console.log("==================================================");
+    console.log("\n======================================================================");
+    console.log(`       TEST RESULTS: ${passed} PASSED, ${failed} FAILED`);
+    console.log("======================================================================");
     process.exit(failed > 0 ? 1 : 0);
   }
 }

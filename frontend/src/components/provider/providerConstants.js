@@ -29,6 +29,12 @@ export const APPLICATION_STATUSES = {
     bgClass: "bg-sky-50 text-sky-700 border-sky-200",
     dotClass: "bg-sky-500",
   },
+  SHORTLISTED: {
+    label: "Shortlisted",
+    badgeClass: "badge-shortlisted",
+    bgClass: "bg-indigo-50 text-indigo-700 border-indigo-200",
+    dotClass: "bg-indigo-500",
+  },
   ACCEPTED: {
     label: "Accepted / Awarded",
     badgeClass: "badge-accepted",
@@ -61,6 +67,7 @@ export const CURRENCY_OPTIONS = [
   { code: "INR", symbol: "₹", label: "INR - Indian Rupee" },
   { code: "NGN", symbol: "₦", label: "NGN - Nigerian Naira" },
   { code: "KES", symbol: "KSh", label: "KES - Kenyan Shilling" },
+  { code: "ETB", symbol: "Br", label: "ETB - Ethiopian Birr" },
   { code: "ZAR", symbol: "R", label: "ZAR - South African Rand" },
 ];
 
@@ -124,6 +131,76 @@ export const SCHOLARSHIP_ELIGIBLE_COUNTRIES = [
   "Global (Any Country)",
   ...ALL_COUNTRIES,
 ];
+
+export const PROVIDER_SIDEBAR_MENU = [
+  {
+    id: "overview",
+    label: "Overview",
+    icon: "dashboard",
+    description: "KPIs, alerts & recent applicant activity",
+    route: "/provider/dashboard",
+  },
+  {
+    id: "scholarships",
+    label: "My Scholarships",
+    icon: "cap",
+    description: "Manage, publish & duplicate listings",
+    route: "/provider/scholarships",
+  },
+  {
+    id: "post",
+    label: "Post New Scholarship",
+    icon: "cap",
+    description: "Create a scholarship after Admin verification",
+  },
+  {
+    id: "applications",
+    label: "Applications Desk",
+    icon: "document",
+    description: "Review candidates, transcripts & decisions",
+    route: "/provider/applications",
+  },
+  {
+    id: "analytics",
+    label: "Analytics & Reports",
+    icon: "chart",
+    description: "Funding distribution, degree mix & reach",
+    route: "/provider/analytics",
+  },
+  {
+    id: "profile",
+    label: "Organization Profile & Verification Docs",
+    icon: "building",
+    description: "Public brand presence & mission statement",
+    route: "/provider/profile",
+  },
+  {
+    id: "settings",
+    label: "Portal Settings",
+    icon: "cog",
+    description: "Notification preferences & security",
+    route: "/provider/settings",
+  },
+];
+
+export const PROVIDER_TAB_ROUTES = {
+  overview: "/provider/dashboard",
+  scholarships: "/provider/scholarships",
+  applications: "/provider/applications",
+  analytics: "/provider/analytics",
+  profile: "/provider/profile",
+  settings: "/provider/settings",
+};
+
+export const PROVIDER_ROUTE_PATH_TO_TAB = {
+  "/provider": "overview",
+  "/provider/dashboard": "overview",
+  "/provider/scholarships": "scholarships",
+  "/provider/applications": "applications",
+  "/provider/analytics": "analytics",
+  "/provider/profile": "profile",
+  "/provider/settings": "settings",
+};
 
 export function formatDate(dateString) {
   if (!dateString) return "N/A";

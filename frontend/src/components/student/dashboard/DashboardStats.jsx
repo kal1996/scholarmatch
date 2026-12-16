@@ -24,19 +24,14 @@ function useCountUp(target, duration = 650) {
   return value;
 }
 
-function StatCard({ label, value, hint, icon, tone, active, onClick, delay = 0 }) {
+function StatCard({ label, value, hint, icon, tone, onClick, delay = 0 }) {
   const shown = useCountUp(value);
 
   return (
     <button
       type="button"
       onClick={onClick}
-      aria-pressed={active}
-      className={`reveal card-hover group flex w-full cursor-pointer items-center gap-4 rounded-3xl border bg-white p-5 text-left shadow-sm transition-all duration-200 ${
-        active
-          ? "border-brand-500 ring-2 ring-brand-400/30 shadow-md"
-          : "border-slate-200/80 hover:border-slate-300"
-      }`}
+      className="reveal card-hover group flex w-full cursor-pointer items-center gap-4 rounded-3xl border border-slate-200/80 bg-white p-5 text-left shadow-sm transition-all duration-200 hover:border-slate-300"
       style={{ "--delay": `${delay}ms` }}
     >
       <span
@@ -57,58 +52,48 @@ function StatCard({ label, value, hint, icon, tone, active, onClick, delay = 0 }
 }
 
 export default function DashboardStats({
-  counts,
-  savedCount,
-  documentsReadyCount,
-  totalDocuments,
-  activeFilter,
-  onSelectFilter,
-  onScrollToSaved,
-  onScrollToDocs,
+  stats = {},
+  onStatClick,
 }) {
   return (
     <section className="grid grid-cols-2 gap-3.5 sm:grid-cols-2 lg:grid-cols-4" aria-label="Key Statistics">
       <StatCard
-        label="Applications"
-        value={counts.ALL || 0}
-        hint="Click to filter all"
+        label="Matched scholarships"
+        value={stats.totalMatchedScholarships || 0}
+        hint="Personalized for your profile"
         tone="bg-brand-50 text-brand-700"
-        icon={ICON.document}
-        active={activeFilter === "ALL"}
-        onClick={() => onSelectFilter("ALL")}
+        icon={ICON.sparkles}
+        onClick={() => onStatClick("matches")}
         delay={0}
       />
 
       <StatCard
-        label="In Review"
-        value={counts.IN_REVIEW || 0}
-        hint="Pending decision"
-        tone="bg-sky-50 text-sky-700"
-        icon={ICON.clock}
-        active={activeFilter === "IN_REVIEW"}
-        onClick={() => onSelectFilter("IN_REVIEW")}
+        label="High matches"
+        value={stats.highMatchScholarships || 0}
+        hint="Above 85% match"
+        tone="bg-emerald-50 text-emerald-700"
+        icon={ICON.bolt}
+        onClick={() => onStatClick("highMatches")}
         delay={60}
       />
 
       <StatCard
-        label="Accepted"
-        value={counts.ACCEPTED || 0}
-        hint="Awards & offers"
-        tone="bg-emerald-50 text-emerald-700"
-        icon={ICON.check}
-        active={activeFilter === "ACCEPTED"}
-        onClick={() => onSelectFilter("ACCEPTED")}
+        label="Saved scholarships"
+        value={stats.savedDeadlines || 0}
+        hint="Your bookmarked opportunities"
+        tone="bg-amber-50 text-amber-700"
+        icon={ICON.bookmark}
+        onClick={() => onStatClick("saved")}
         delay={120}
       />
 
       <StatCard
-        label="Saved"
-        value={savedCount || 0}
-        hint="Tracked deadlines"
-        tone="bg-accent-50 text-accent-600"
-        icon={ICON.bookmark}
-        active={false}
-        onClick={onScrollToSaved}
+        label="Deadlines this month"
+        value={stats.upcomingDeadlines || 0}
+        hint="Opportunities closing soon"
+        tone="bg-orange-50 text-orange-700"
+        icon={ICON.calendar}
+        onClick={() => onStatClick("deadlines")}
         delay={180}
       />
     </section>

@@ -1,4 +1,17 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light dark;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) {
+  color-scheme: dark;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="light"]) {
+  color-scheme: light;
+}
 
 @theme {
   --color-brand-50: #eef2ff;
@@ -25,6 +38,43 @@
 
   --shadow-soft: 0 4px 20px -2px rgba(79, 70, 229, 0.08), 0 2px 6px -1px rgba(0, 0, 0, 0.04);
   --shadow-lift: 0 12px 30px -4px rgba(15, 23, 42, 0.12), 0 4px 10px -2px rgba(15, 23, 42, 0.05);
+}
+
+.student-dashboard-shell {
+  --color-brand-50: #eef2ff;
+  --color-brand-100: #e0e7ff;
+  --color-brand-200: #c7d2fe;
+  --color-brand-300: #a5b4fc;
+  --color-brand-400: #818cf8;
+  --color-brand-500: #6366f1;
+  --color-brand-600: #4f46e5;
+  --color-brand-700: #4338ca;
+  --color-brand-800: #3730a3;
+  --color-brand-900: #312e81;
+  --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --shadow-soft: 0 4px 20px -2px rgba(79, 70, 229, 0.08), 0 2px 6px -1px rgba(15, 23, 42, 0.04);
+  --shadow-lift: 0 18px 40px -12px rgba(15, 23, 42, 0.14), 0 4px 12px -2px rgba(79, 70, 229, 0.08);
+  font-family: var(--font-display);
+}
+
+.student-dashboard-shell :is(button, a, input, select, textarea):focus-visible {
+  outline: 2.5px solid #4f46e5;
+  outline-offset: 2px;
+}
+
+.student-dashboard-shell .card-hover:hover {
+  border-color: #c7d2fe;
+  box-shadow: 0 12px 28px -8px rgba(79, 70, 229, 0.14), 0 4px 12px -4px rgba(15, 23, 42, 0.05);
+}
+
+.student-dashboard-shell .btn-primary {
+  background-color: #4f46e5;
+}
+
+.student-dashboard-shell .btn-primary:hover:not(:disabled) {
+  background-color: #4338ca;
+  box-shadow: 0 8px 20px -6px rgba(79, 70, 229, 0.45);
+  transform: translateY(-1px);
 }
 
 /* Custom UI Component Classes */
@@ -87,6 +137,14 @@
 
   .badge-withdrawn {
     @apply inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600;
+  }
+
+  .badge-draft {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700;
+  }
+
+  .badge-shortlisted {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-purple-200 bg-purple-50 px-2.5 py-0.5 text-xs font-semibold text-purple-700;
   }
 
   .chip {
@@ -158,4 +216,631 @@
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+/* Admin mobile navigation drawer (<dialog> with scroll-snap swipe & scroll-driven backdrop) */
+.admin-drawer {
+  --drawer-width: min(20em, 82dvw, 100dvw - 24px);
+  --drawer-backdrop: 0;
+  inset: 0;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  overflow: visible;
+}
+
+.admin-drawer::backdrop {
+  background: #0f172a;
+  opacity: calc(var(--drawer-backdrop) / 2);
+}
+
+.admin-drawer-scroller {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--drawer-width) 100%;
+  overflow-x: scroll;
+  overscroll-behavior: none;
+  scrollbar-width: none;
+  scroll-snap-type: x mandatory;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .admin-drawer-scroller {
+    scroll-behavior: smooth;
+  }
+}
+
+.admin-drawer-scroller::after {
+  content: "";
+  scroll-snap-align: end;
+  scroll-initial-target: nearest;
+}
+
+.admin-drawer-sheet {
+  display: flex;
+  flex-direction: column;
+  height: 100svh;
+  overflow-y: auto;
+  scroll-snap-align: start;
+  scrollbar-width: none;
+}
+
+@supports (animation-timeline: scroll()) {
+  .admin-drawer {
+    timeline-scope: --admin-drawer-fade;
+    animation: fade-admin-drawer-backdrop linear both;
+    animation-timeline: --admin-drawer-fade;
+  }
+
+  .admin-drawer-scroller {
+    scroll-timeline: --admin-drawer-fade x;
+  }
+
+  @property --drawer-backdrop {
+    syntax: "<number>";
+    inherits: true;
+    initial-value: 0;
+  }
+
+  @keyframes fade-admin-drawer-backdrop {
+    0% {
+      --drawer-backdrop: 1;
+    }
+    100% {
+      --drawer-backdrop: 0;
+    }
+  }
+}
+
+/* Admin responsive tables (container-query stacked cards on narrow screens) */
+.admin-table-wrapper {
+  overflow: auto;
+  max-inline-size: 100%;
+  container-type: inline-size;
+}
+
+.admin-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.admin-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+}
+
+.admin-table tbody th {
+  position: sticky;
+  inset-inline-start: 0;
+  background: #ffffff;
+  text-align: left;
+  font-weight: inherit;
+}
+
+.admin-table tbody tr:hover th {
+  background: #f8fafc;
+}
+
+@container (width < 640px) {
+  .admin-table,
+  .admin-table thead,
+  .admin-table tbody,
+  .admin-table tr,
+  .admin-table th,
+  .admin-table td {
+    display: block;
+  }
+
+  .admin-table thead {
+    display: none;
+  }
+
+  .admin-table tbody {
+    padding: 0.75rem;
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  .admin-table tbody tr {
+    border: 1px solid #e2e8f0;
+    border-radius: 0.75rem;
+    overflow: hidden;
+    background: #ffffff;
+  }
+
+  .admin-table tbody th {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 2;
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+    padding: 0.875rem 1rem;
+  }
+
+  .admin-table tbody td:not([colspan]) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.625rem 1rem;
+    border-top: 1px solid #f1f5f9;
+    text-align: right;
+  }
+
+  .admin-table tbody td:not([colspan]):first-of-type {
+    border-top: 0;
+  }
+
+  .admin-table tbody td:not([colspan])::before {
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    text-align: left;
+    flex-shrink: 0;
+  }
+
+  .admin-table tbody td:not([colspan]):nth-child(2)::before {
+    content: var(--label-2) ": ";
+  }
+
+  .admin-table tbody td:not([colspan]):nth-child(3)::before {
+    content: var(--label-3) ": ";
+  }
+
+  .admin-table tbody td:not([colspan]):nth-child(4)::before {
+    content: var(--label-4) ": ";
+  }
+
+  .admin-table tbody td:not([colspan]):nth-child(5)::before {
+    content: var(--label-5) ": ";
+  }
+
+  .admin-table tbody td:not([colspan]):nth-child(6)::before {
+    content: var(--label-6) ": ";
+  }
+}
+
+/* Native top-layer modal dialogs & slide-over drawers */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.admin-modal,
+.admin-slideover {
+  opacity: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  max-width: none;
+  max-height: none;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 0.24s;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  transition-behavior: allow-discrete;
+}
+
+.admin-modal {
+  margin: auto;
+  width: min(32rem, calc(100dvw - 1.5rem));
+  overflow: visible;
+}
+
+.admin-slideover {
+  margin: 0 0 0 auto;
+  inset-block: 0;
+  inset-inline-end: 0;
+  inset-inline-start: auto;
+  width: min(38rem, 100dvw);
+  height: 100dvh;
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .admin-modal {
+    transform: scale(0.96) translateY(8px);
+  }
+  .admin-slideover {
+    transform: translateX(100%);
+  }
+}
+
+:is(.admin-modal[open], .admin-slideover[open]):where(:not([data-closing])) {
+  opacity: 1;
+
+  @starting-style {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transform: none;
+
+    @starting-style {
+      transform: scale(0.96) translateY(8px);
+    }
+  }
+}
+
+.admin-slideover[open]:where(:not([data-closing])) {
+  @media (prefers-reduced-motion: no-preference) {
+    transform: translateX(0);
+
+    @starting-style {
+      transform: translateX(100%);
+    }
+  }
+}
+
+.admin-modal::backdrop,
+.admin-slideover::backdrop {
+  background-color: rgba(15, 23, 42, 0);
+  backdrop-filter: blur(0px);
+  transition-property: background-color, backdrop-filter, display, overlay;
+  transition-duration: 0.24s;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+:is(.admin-modal[open], .admin-slideover[open]):where(:not([data-closing]))::backdrop {
+  background-color: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(2px);
+
+  @starting-style {
+    background-color: rgba(15, 23, 42, 0);
+    backdrop-filter: blur(0px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-modal,
+  .admin-slideover,
+  .admin-modal::backdrop,
+  .admin-slideover::backdrop {
+    transition-duration: 0.1s;
+  }
+}
+
+/* Admin top-layer toast stack (popover="manual") */
+.admin-toast-region[popover] {
+  position: fixed;
+  inset: auto 1rem 1rem auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+  width: min(24rem, calc(100dvw - 2rem));
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 0.22s;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  transition-behavior: allow-discrete;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .admin-toast-region[popover] {
+    transform: translateY(10px);
+  }
+}
+
+.admin-toast-region[popover]:is(:popover-open, .\:popover-open) {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  opacity: 1;
+
+  @starting-style {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transform: translateY(0);
+
+    @starting-style {
+      transform: translateY(10px);
+    }
+  }
+}
+
+@supports not selector(:popover-open) {
+  .admin-toast-region[popover]:not(.\:popover-open) {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-toast-region[popover] {
+    transition-duration: 0.1s;
+  }
+}
+
+/* =====================================================================
+   Next-Gen Student Dashboard: Top-Layer Slide-Overs, Command & Table
+   ===================================================================== */
+.scholar-slideover,
+.scholar-command {
+  opacity: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  max-width: none;
+  max-height: none;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 0.28s;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  transition-behavior: allow-discrete;
+}
+
+.scholar-slideover {
+  margin: 0 0 0 auto;
+  inset-block: 0;
+  inset-inline-end: 0;
+  inset-inline-start: auto;
+  width: min(40rem, 100dvw);
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.scholar-command {
+  margin: min(10dvh, 5rem) auto auto;
+  width: min(42rem, calc(100dvw - 1.5rem));
+  overflow: visible;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .scholar-slideover {
+    transform: translateX(100%);
+  }
+  .scholar-command {
+    transform: scale(0.97) translateY(-8px);
+  }
+}
+
+:is(.scholar-slideover[open], .scholar-command[open]):where(:not([data-closing])) {
+  opacity: 1;
+
+  @starting-style {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transform: none;
+
+    @starting-style {
+      transform: scale(0.97) translateY(-8px);
+    }
+  }
+}
+
+.scholar-slideover[open]:where(:not([data-closing])) {
+  @media (prefers-reduced-motion: no-preference) {
+    transform: translateX(0);
+
+    @starting-style {
+      transform: translateX(100%);
+    }
+  }
+}
+
+.scholar-slideover::backdrop,
+.scholar-command::backdrop {
+  background-color: rgba(28, 25, 23, 0);
+  backdrop-filter: blur(0px);
+  transition-property: background-color, backdrop-filter, display, overlay;
+  transition-duration: 0.26s;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+:is(.scholar-slideover[open], .scholar-command[open]):where(:not([data-closing]))::backdrop {
+  background-color: rgba(28, 25, 23, 0.42);
+  backdrop-filter: blur(4px);
+
+  @starting-style {
+    background-color: rgba(28, 25, 23, 0);
+    backdrop-filter: blur(0px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scholar-slideover,
+  .scholar-command,
+  .scholar-slideover::backdrop,
+  .scholar-command::backdrop {
+    transition-duration: 0.1s;
+  }
+}
+
+/* Responsive Scholarship Comparison Table (container-query stacked cards) */
+.scholar-table-wrapper {
+  overflow: auto;
+  max-inline-size: 100%;
+  max-block-size: min(640px, 78dvh);
+  container-type: inline-size;
+}
+
+.scholar-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.scholar-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+}
+
+.scholar-table tbody th {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: #ffffff;
+  text-align: left;
+  font-weight: inherit;
+}
+
+.dark .scholar-table tbody th {
+  background: #0f172a;
+}
+
+.scholar-table tbody tr:hover th {
+  background: #f8fafc;
+}
+
+.dark .scholar-table tbody tr:hover th {
+  background: #1e293b;
+}
+
+@container (width < 680px) {
+  .scholar-table,
+  .scholar-table thead,
+  .scholar-table tbody,
+  .scholar-table tr,
+  .scholar-table th,
+  .scholar-table td {
+    display: block;
+  }
+
+  .scholar-table thead {
+    display: none;
+  }
+
+  .scholar-table tbody {
+    padding: 0.75rem;
+    display: grid;
+    gap: 0.85rem;
+  }
+
+  .scholar-table tbody tr {
+    border: 1px solid #e2e8f0;
+    border-radius: 1.25rem;
+    overflow: hidden;
+    background: #ffffff;
+    box-shadow: 0 2px 10px -2px rgba(15, 23, 42, 0.05);
+  }
+
+  .dark .scholar-table tbody tr {
+    border-color: #1e293b;
+    background: #0f172a;
+  }
+
+  .scholar-table tbody th {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 2;
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+    padding: 0.9rem 1rem;
+  }
+
+  .dark .scholar-table tbody th {
+    background: #1e293b;
+    border-bottom-color: #334155;
+  }
+
+  .scholar-table tbody td:not([colspan]) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.65rem 1rem;
+    border-top: 1px solid #f1f5f9;
+    text-align: right;
+  }
+
+  .dark .scholar-table tbody td:not([colspan]) {
+    border-top-color: #1e293b;
+  }
+
+  .scholar-table tbody td:not([colspan]):first-of-type {
+    border-top: 0;
+  }
+
+  .scholar-table tbody td:not([colspan])::before {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #475569;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    text-align: left;
+    flex-shrink: 0;
+  }
+
+  .dark .scholar-table tbody td:not([colspan])::before {
+    color: #94a3b8;
+  }
+
+  .scholar-table tbody td:not([colspan]):nth-child(2)::before {
+    content: var(--label-2) ": ";
+  }
+
+  .scholar-table tbody td:not([colspan]):nth-child(3)::before {
+    content: var(--label-3) ": ";
+  }
+
+  .scholar-table tbody td:not([colspan]):nth-child(4)::before {
+    content: var(--label-4) ": ";
+  }
+
+  .scholar-table tbody td:not([colspan]):nth-child(5)::before {
+    content: var(--label-5) ": ";
+  }
+
+  .scholar-table tbody td:not([colspan]):nth-child(6)::before {
+    content: var(--label-6) ": ";
+  }
+}
+
+/* =====================================================================
+   Executive Provider Portal: Midnight Slate Rail & Cool Gray Canvas
+   ===================================================================== */
+.provider-dashboard-shell {
+  --color-brand-50: #eef2ff;
+  --color-brand-100: #e0e7ff;
+  --color-brand-200: #c7d2fe;
+  --color-brand-300: #a5b4fc;
+  --color-brand-400: #818cf8;
+  --color-brand-500: #6366f1;
+  --color-brand-600: #4f46e5;
+  --color-brand-700: #4338ca;
+  --color-brand-800: #3730a3;
+  --color-brand-900: #312e81;
+  --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-display);
+}
+
+.provider-dashboard-shell :is(button, a, input, select, textarea):focus-visible {
+  outline: 2.5px solid #4f46e5;
+  outline-offset: 2px;
+}
+
+.provider-tab[role="tab"] {
+  position: relative;
+}
+
+.provider-tab[role="tab"][aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0.75rem;
+  inset-block-end: 0;
+  border-block-end: 2.5px solid #4f46e5;
+  border-radius: 999px;
+}
+
+.dark .provider-tab[role="tab"][aria-selected="true"]::after {
+  border-block-end-color: #818cf8;
 }

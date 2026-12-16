@@ -1,5 +1,7 @@
 
 const prisma = require("../utils/prisma");
+const recordAdminActivity = require("../utils/adminActivity");
+const { checkScholarshipEligibility } = require("../utils/eligibility");
 
 // ==========================================
 // STUDENT: Create an application
@@ -35,6 +37,23 @@ async function createApplication(req, res, next) {
       });
     }
 
+    const profile = await prisma.studentProfile.findUnique({
+      where: { userId },
+    });
+    const documents = await prisma.document.findMany({
+      where: { studentId: userId },
+    });
+    const eligibility = checkScholarshipEligibility(profile, documents, scholarship);
+
+    if (!eligibility.eligible) {
+      return res.status(403).json({
+        success: false,
+        code: "ELIGIBILITY_CHECK_FAILED",
+        message: "You cannot apply because some requirements are not met.",
+        eligibility,
+      });
+    }
+
     const existingApplication = await prisma.application.findUnique({
       where: {
         userId_scholarshipId: {
@@ -62,6 +81,13 @@ async function createApplication(req, res, next) {
         scholarship: true,
       },
     });
+    await recordAdminActivity(
+      userId,
+      "Submitted scholarship application",
+      "Application",
+      application.id,
+      `Scholarship ${application.scholarshipId}`
+    );
 
     res.status(201).json({
       success: true,
@@ -215,7 +241,6 @@ async function updateApplication(req, res, next) {
         scholarship: true,
       },
     });
-
     res.status(200).json({
       success: true,
       message: "Application updated successfully.",
@@ -327,6 +352,13 @@ async function updateApplicationStatus(req, res, next) {
         },
       },
     });
+    await recordAdminActivity(
+      req.user.id,
+      `Changed application status to ${status}`,
+      "Application",
+      applicationId,
+      `Scholarship ${application.scholarshipId}`
+    );
 
     res.status(200).json({
       success: true,

@@ -1,4 +1,5 @@
 const prisma = require("../utils/prisma");
+const recordAdminActivity = require("../utils/adminActivity");
 
 // ==========================================
 // CREATE SCHOLARSHIP
@@ -30,6 +31,7 @@ async function createOrganizerScholarship(req, res, next) {
       fieldOfStudy,
       minimumGPA,
       fundingAmount,
+      fundingType,
       currency,
       deadline,
       eligibility,
@@ -43,12 +45,19 @@ async function createOrganizerScholarship(req, res, next) {
         message: "Title, description and deadline are required.",
       });
     }
+    if (
+      fundingType !== undefined &&
+      fundingType !== null &&
+      !["FULL_TUITION", "PARTIAL", "STIPEND_INCLUDED"].includes(fundingType)
+    ) {
+      return res.status(400).json({ success: false, message: "Invalid funding type." });
+    }
 
     const scholarship = await prisma.scholarship.create({
       data: {
         title,
         description,
-        provider: provider || organizer.organizationName,
+        provider: provider || organizer.orgName,
         country: country || null,
         degreeLevel: degreeLevel || null,
         fieldOfStudy: fieldOfStudy || null,
@@ -60,22 +69,48 @@ async function createOrganizerScholarship(req, res, next) {
           fundingAmount !== undefined && fundingAmount !== null
             ? Number(fundingAmount)
             : null,
+        fundingType: fundingType || null,
         currency: currency || null,
         deadline: new Date(deadline),
         eligibility: eligibility || null,
         applicationURL: applicationURL || null,
         imageURL: imageURL || null,
+        isActive: req.body.isActive !== false,
+        publicationStatus: req.body.publicationStatus || (req.body.isActive === false ? "DRAFT" : "APPROVED"),
         organizerId: organizer.id,
       },
       include: {
-        organizer: true,
+        organizer: {
+          select: {
+            id: true,
+            orgName: true,
+            country: true,
+            website: true,
+            verificationStatus: true,
+          },
+        },
       },
     });
+    await recordAdminActivity(
+      userId,
+      "Submitted scholarship publication request",
+      "Scholarship",
+      scholarship.id,
+      scholarship.title
+    );
 
     res.status(201).json({
       success: true,
       message: "Scholarship created successfully.",
-      scholarship,
+      scholarship: {
+        ...scholarship,
+        organizer: scholarship.organizer
+          ? {
+              ...scholarship.organizer,
+              organizationName: scholarship.organizer.orgName,
+            }
+          : null,
+      },
     });
   } catch (error) {
     next(error);
@@ -226,6 +261,7 @@ async function updateOrganizerScholarship(req, res, next) {
       fieldOfStudy,
       minimumGPA,
       fundingAmount,
+      fundingType,
       currency,
       deadline,
       eligibility,
@@ -252,6 +288,15 @@ async function updateOrganizerScholarship(req, res, next) {
       updateData.fundingAmount =
         fundingAmount === null ? null : Number(fundingAmount);
     }
+    if (fundingType !== undefined) {
+      if (
+        fundingType !== null &&
+        !["FULL_TUITION", "PARTIAL", "STIPEND_INCLUDED"].includes(fundingType)
+      ) {
+        return res.status(400).json({ success: false, message: "Invalid funding type." });
+      }
+      updateData.fundingType = fundingType;
+    }
 
     if (currency !== undefined) updateData.currency = currency;
 
@@ -272,7 +317,16 @@ async function updateOrganizerScholarship(req, res, next) {
     }
 
     if (isActive !== undefined) {
-      updateData.isActive = isActive;
+      updateData.isActive =
+        isActive && existingScholarship.publicationStatus === "APPROVED";
+    }
+
+    if (
+      existingScholarship.publicationStatus === "REJECTED" ||
+      (existingScholarship.publicationStatus === "DRAFT" && isActive === true)
+    ) {
+      updateData.publicationStatus = "PENDING";
+      updateData.isActive = false;
     }
 
     const scholarship = await prisma.scholarship.update({
@@ -335,6 +389,47 @@ async function deleteOrganizerScholarship(req, res, next) {
       });
     }
 
+    const isPermanent = req.query.permanent === "true" || req.body?.permanent === true;
+
+    if (isPermanent) {
+      // Check if applications exist for this scholarship
+      const appCount = await prisma.application.count({
+        where: {
+          scholarshipId,
+        },
+      });
+
+      if (appCount > 0) {
+        // Soft deactivate instead of failing cascade
+        await prisma.scholarship.update({
+          where: {
+            id: scholarshipId,
+          },
+          data: {
+            isActive: false,
+          },
+        });
+
+        return res.status(200).json({
+          success: true,
+          deactivated: true,
+          message:
+            "Scholarship has existing student applications and was deactivated instead of permanently deleted to preserve student records.",
+        });
+      }
+
+      await prisma.scholarship.delete({
+        where: {
+          id: scholarshipId,
+        },
+      });
+
+      return res.status(200).json({
+        success: true,
+        message: "Scholarship permanently deleted.",
+      });
+    }
+
     await prisma.scholarship.update({
       where: {
         id: scholarshipId,
@@ -353,10 +448,94 @@ async function deleteOrganizerScholarship(req, res, next) {
   }
 }
 
+// ==========================================
+// DUPLICATE SCHOLARSHIP
+// POST /api/organizer/scholarships/:id/duplicate
+// ==========================================
+async function duplicateOrganizerScholarship(req, res, next) {
+  try {
+    const userId = req.user.id;
+    const scholarshipId = Number(req.params.id);
+
+    if (Number.isNaN(scholarshipId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid scholarship ID.",
+      });
+    }
+
+    const organizer = await prisma.organizerProfile.findUnique({
+      where: {
+        userId,
+      },
+    });
+
+    if (!organizer) {
+      return res.status(404).json({
+        success: false,
+        message: "Organizer profile not found.",
+      });
+    }
+
+    const source = await prisma.scholarship.findFirst({
+      where: {
+        id: scholarshipId,
+        organizerId: organizer.id,
+      },
+    });
+
+    if (!source) {
+      return res.status(404).json({
+        success: false,
+        message: "Scholarship not found.",
+      });
+    }
+
+    // New deadline defaults to 30 days from now if past
+    let targetDeadline = source.deadline;
+    if (new Date(source.deadline).getTime() < Date.now()) {
+      const nextMonth = new Date();
+      nextMonth.setDate(nextMonth.getDate() + 30);
+      targetDeadline = nextMonth;
+    }
+
+    const duplicated = await prisma.scholarship.create({
+      data: {
+        title: `${source.title} (Copy)`,
+        description: source.description,
+        provider: source.provider,
+        country: source.country,
+        degreeLevel: source.degreeLevel,
+        fieldOfStudy: source.fieldOfStudy,
+        minimumGPA: source.minimumGPA,
+        fundingAmount: source.fundingAmount,
+        fundingType: source.fundingType,
+        currency: source.currency,
+        deadline: targetDeadline,
+        eligibility: source.eligibility,
+        applicationURL: source.applicationURL,
+        imageURL: source.imageURL,
+        isActive: false, // draft mode by default so provider can review
+        publicationStatus: "DRAFT",
+        organizerId: organizer.id,
+      },
+    });
+
+    res.status(201).json({
+      success: true,
+      message: "Scholarship duplicated successfully as draft.",
+      scholarship: duplicated,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
 module.exports = {
   createOrganizerScholarship,
   getOrganizerScholarships,
   getOrganizerScholarshipById,
   updateOrganizerScholarship,
   deleteOrganizerScholarship,
+  duplicateOrganizerScholarship,
 };

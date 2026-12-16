@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import api from "../api";
 import { getHomePathForRole, useAuth } from "../context/AuthContext";
+import loginEducationImage from "../assets/login-education.png";
 
 const REMEMBER_KEY = "rememberedEmail";
 
@@ -86,7 +87,7 @@ function Login() {
 
   // Already logged in (or just logged in): leave this page
   if (isAuthenticated) {
-    return <Navigate to={redirectTo || getHomePathForRole(user.role)} replace />;
+    return <Navigate to={redirectTo || getHomePathForRole(user?.role)} replace />;
   }
 
   function handleChange(event) {
@@ -136,12 +137,12 @@ function Login() {
   return (
     <main className="grid min-h-[calc(100vh-4rem)] lg:grid-cols-[1.05fr_1fr]">
       {/* ---------- Form side ---------- */}
-      <section className="bg-hero flex items-center justify-center px-6 py-12">
+      <section className="flex items-center justify-center bg-gradient-to-br from-[#f7fbff] via-white to-[#eaf6ff] px-6 py-12">
         <div className="reveal w-full max-w-md">
-          <p className="chip bg-brand-100 text-brand-700">Student, provider and admin login</p>
+          <p className="chip bg-[#dff3ff] text-[#075985]">Student, provider and admin login</p>
 
           <h1 className="mt-4 text-4xl font-extrabold tracking-tight">
-            Sign in to <span className="gradient-text">ScholarMatch</span>
+            Sign in to <span className="text-[#0369a1]">ScholarMatch</span>
           </h1>
           <p className="mt-3 text-slate-600">
             Enter your details to open your dashboard.
@@ -219,14 +220,14 @@ function Login() {
                 <button
                   type="button"
                   onClick={() => setShowPassword((show) => !show)}
-                  className="absolute inset-y-0 right-3 cursor-pointer text-xs font-semibold text-slate-500 transition hover:text-brand-600"
+                  className="absolute inset-y-0 right-3 cursor-pointer text-xs font-semibold text-slate-500 transition hover:text-[#0369a1]"
                 >
                   {showPassword ? "Hide" : "Show"}
                 </button>
               </div>
 
               {capsLock && (
-                <p className="animate-pop mt-1.5 text-xs font-medium text-accent-600">
+                <p className="animate-pop mt-1.5 text-xs font-medium text-[#0284c7]">
                   Caps Lock is on
                 </p>
               )}
@@ -239,29 +240,25 @@ function Login() {
                   type="checkbox"
                   checked={rememberEmail}
                   onChange={(event) => setRememberEmail(event.target.checked)}
-                  className="h-4 w-4 cursor-pointer rounded border-slate-300 accent-brand-600"
+                  className="h-4 w-4 cursor-pointer rounded border-slate-300"
+                  style={{ accentColor: "#0284c7" }}
                 />
                 Remember my email
               </label>
 
-              <button
-                type="button"
-                onClick={() => setShowForgotNote((show) => !show)}
-                aria-expanded={showForgotNote}
-                className="cursor-pointer text-sm font-semibold text-brand-600 transition hover:text-brand-800 hover:underline"
+              <Link
+                to="/forgot-password"
+                className="cursor-pointer text-sm font-semibold text-[#0369a1] transition hover:text-[#075985] hover:underline"
               >
                 Forgot password?
-              </button>
+              </Link>
             </div>
 
-            {showForgotNote && (
-              <div className="animate-pop rounded-xl border border-brand-100 bg-brand-50 p-4 text-sm text-brand-800">
-                Password reset by email is not available yet. Please contact the
-                ScholarMatch administrator to reset your password.
-              </div>
-            )}
-
-            <button type="submit" disabled={loading} className="btn-primary w-full py-3 text-base">
+            <button
+              type="submit"
+              disabled={loading}
+              className="btn-primary w-full bg-[#0369a1]! py-3 text-base hover:bg-[#075985]! active:bg-[#0c4a6e]! focus:ring-[#38bdf8]!"
+            >
               {loading ? (
                 <>
                   <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
@@ -273,23 +270,70 @@ function Login() {
             </button>
           </form>
 
+          {/* Quick Demo Role Switcher */}
+          <div className="mt-6 rounded-2xl border border-[#d9eaf5] bg-[#f7fbff] p-4">
+            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-2 text-center">
+              Quick Test: Sign in as Demo Role
+            </span>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setForm({ email: "student@scholarmatch.com", password: "Password123!" });
+                }}
+                className="px-2.5 py-2 text-xs font-semibold rounded-xl bg-white border border-slate-200 hover:border-blue-500 hover:bg-blue-50/50 text-slate-700 transition flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+              >
+                <span>🎓</span> Student
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setForm({ email: "organizer@scholarmatch.com", password: "Password123!" });
+                }}
+                className="px-2.5 py-2 text-xs font-semibold rounded-xl bg-white border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50/50 text-slate-700 transition flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+              >
+                <span>🏛️</span> Provider
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setForm({ email: "admin@scholarmatch.com", password: "Password123!" });
+                }}
+                className="px-2.5 py-2 text-xs font-semibold rounded-xl bg-white border border-slate-200 hover:border-amber-500 hover:bg-amber-50/50 text-slate-700 transition flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+              >
+                <span>🛡️</span> Administrator
+              </button>
+            </div>
+          </div>
+
           <div className="mt-8 flex items-center gap-3 text-xs tracking-wide text-slate-400 uppercase">
             <span className="h-px flex-1 bg-slate-200" />
             New to ScholarMatch?
             <span className="h-px flex-1 bg-slate-200" />
           </div>
 
-          <Link to="/register" className="btn-secondary mt-4 w-full py-3">
+          <Link
+            to="/register"
+            className="btn-secondary mt-4 w-full border-[#b7d8eb]! bg-[#eff8ff]! py-3 text-[#075985]! hover:border-[#7db6d7]! hover:bg-[#dff3ff]!"
+          >
             Create a free account
           </Link>
         </div>
       </section>
 
       {/* ---------- Visual side (hidden on small screens) ---------- */}
-      <section className="relative hidden overflow-hidden bg-gradient-to-br from-brand-900 via-brand-800 to-brand-700 p-12 text-white lg:flex lg:flex-col lg:justify-center">
+      <section className="relative hidden overflow-hidden bg-slate-900 p-12 text-white lg:flex lg:flex-col lg:justify-center">
+        <img
+          src={loginEducationImage}
+          alt="Laptop with a global digital network in a technology workspace"
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#071a3a]/80 via-[#082f49]/45 to-[#0369a1]/10" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#071a3a]/60 via-transparent to-[#0ea5e9]/10" />
+
         {/* Soft grid pattern */}
         <div
-          className="absolute inset-0 opacity-[0.07]"
+          className="absolute inset-0 opacity-[0.05]"
           style={{
             backgroundImage:
               "linear-gradient(white 1px, transparent 1px), linear-gradient(90deg, white 1px, transparent 1px)",
@@ -297,17 +341,17 @@ function Login() {
           }}
         />
         {/* Glows */}
-        <div className="animate-float absolute -top-24 -left-24 h-80 w-80 rounded-full bg-violet-500/30 blur-3xl" />
+        <div className="animate-float absolute -top-24 -left-24 h-80 w-80 rounded-full bg-cyan-400/25 blur-3xl" />
         <div
-          className="animate-float absolute -right-20 -bottom-24 h-96 w-96 rounded-full bg-accent-400/20 blur-3xl"
+          className="animate-float absolute -right-20 -bottom-24 h-96 w-96 rounded-full bg-blue-400/25 blur-3xl"
           style={{ animationDelay: "2.5s" }}
         />
 
         <div className="relative mx-auto w-full max-w-md">
-          <h2 className="reveal font-display text-4xl leading-tight font-bold text-black">
+          <h2 className="reveal font-display text-4xl leading-tight font-bold text-white drop-shadow-lg">
             Fund your future, one match at a time.
           </h2>
-          <p className="reveal mt-4 text-lg text-brand-200" style={{ "--delay": "100ms" }}>
+          <p className="reveal mt-4 text-lg text-white/90 drop-shadow" style={{ "--delay": "100ms" }}>
             Discover scholarships that fit who you are, then apply with confidence.
           </p>
 
@@ -318,27 +362,27 @@ function Login() {
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-xs font-semibold text-brand-600">Example Foundation</p>
+                <p className="text-xs font-semibold text-[#0369a1]">Example Foundation</p>
                 <p className="font-display mt-0.5 text-lg font-bold text-slate-900">
                   Global Excellence Scholarship
                 </p>
               </div>
-              <span className="chip bg-brand-100 text-brand-700">Example</span>
+              <span className="chip bg-[#dff3ff] text-[#075985]">Example</span>
             </div>
 
             <div className="mt-3 flex flex-wrap gap-2">
               <span className="chip">Master&apos;s</span>
               <span className="chip">Fully funded</span>
-              <span className="chip bg-accent-100 text-accent-600">Deadline soon</span>
+              <span className="chip bg-[#fff4d6] text-[#9a6700]">Deadline soon</span>
             </div>
 
             <div className="mt-4">
               <div className="flex justify-between text-xs font-medium">
                 <span>Match with your profile</span>
-                <span className="text-brand-700">92%</span>
+                <span className="text-[#0369a1]">92%</span>
               </div>
               <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-200">
-                <div className="h-full w-[92%] rounded-full bg-gradient-to-r from-brand-500 to-violet-500" />
+                <div className="h-full w-[92%] rounded-full bg-gradient-to-r from-[#0284c7] to-[#38bdf8]" />
               </div>
             </div>
           </div>
@@ -352,7 +396,7 @@ function Login() {
                 style={{ "--delay": `${400 + index * 120}ms` }}
               >
                 <p className="text-sm font-bold text-white">{item.title}</p>
-                <p className="mt-1 text-xs leading-5 text-brand-200">{item.text}</p>
+                <p className="mt-1 text-xs leading-5 text-[#bae6fd]">{item.text}</p>
               </li>
             ))}
           </ul>

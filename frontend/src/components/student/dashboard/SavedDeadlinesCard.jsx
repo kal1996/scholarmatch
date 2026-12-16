@@ -3,15 +3,33 @@ import Icon from "./Icon";
 import { ICON, deadlineLabel, formatDate } from "./constants";
 
 export default function SavedDeadlinesCard({
-  saved,
+  saved = [],
   appliedMap,
   onApply,
-  onRemoveSaved,
+  onApplyClick,
+  onRemoveSaved = () => {},
   savedRef,
 }) {
-  const upcomingSaved = saved
-    .map((item) => item.scholarship)
-    .filter(Boolean);
+  const upcomingSaved = (saved || [])
+    .map((item) => item?.scholarship || item)
+    .filter((scholarship) => {
+      if (!scholarship?.deadline) return false;
+      const deadline = new Date(scholarship.deadline);
+      return !Number.isNaN(deadline.getTime()) && deadline >= new Date();
+    })
+    .sort((left, right) => {
+      const leftDeadline = left.deadline ? new Date(left.deadline).getTime() : Number.POSITIVE_INFINITY;
+      const rightDeadline = right.deadline ? new Date(right.deadline).getTime() : Number.POSITIVE_INFINITY;
+      return leftDeadline - rightDeadline;
+    });
+
+  const handleApply = onApply || onApplyClick || (() => {});
+  const isApplied = (id) => {
+    if (!appliedMap) return false;
+    if (typeof appliedMap.has === "function") return appliedMap.has(id);
+    if (Array.isArray(appliedMap)) return appliedMap.includes(id);
+    return false;
+  };
 
   return (
     <section
@@ -29,9 +47,13 @@ export default function SavedDeadlinesCard({
 
       {upcomingSaved.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center">
-          <p className="font-bold text-xs text-slate-700">No saved scholarships</p>
+          <p className="font-bold text-xs text-slate-700">
+            {saved.length === 0 ? "No saved scholarships" : "No upcoming deadlines"}
+          </p>
           <p className="mt-1 text-xs text-slate-400">
-            Bookmark scholarships while browsing to track their deadlines and requirements here.
+            {saved.length === 0
+              ? "Bookmark scholarships while browsing to track their deadlines and requirements here."
+              : "Deadlines for your saved scholarships have passed or are not available."}
           </p>
           <Link to="/scholarships" className="btn-secondary mt-3 px-3 py-1.5 text-xs">
             Explore Opportunities
@@ -41,7 +63,7 @@ export default function SavedDeadlinesCard({
         <ul className="space-y-2.5">
           {upcomingSaved.slice(0, 5).map((scholarship) => {
             const deadline = deadlineLabel(scholarship.deadline);
-            const applied = appliedMap.has(scholarship.id);
+            const applied = isApplied(scholarship.id);
 
             return (
               <li
@@ -67,7 +89,7 @@ export default function SavedDeadlinesCard({
                   {!applied ? (
                     <button
                       type="button"
-                      onClick={() => onApply(scholarship)}
+                      onClick={() => handleApply(scholarship)}
                       className="cursor-pointer rounded-xl bg-brand-50 px-2.5 py-1 text-xs font-bold text-brand-700 transition hover:bg-brand-100"
                     >
                       Apply

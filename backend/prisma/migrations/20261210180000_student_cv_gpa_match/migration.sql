@@ -1,0 +1,2 @@
+ALTER TABLE "StudentProfile"
+ADD COLUMN IF NOT EXISTS "gpaMatchedInCv" BOOLEAN NOT NULL DEFAULT false;

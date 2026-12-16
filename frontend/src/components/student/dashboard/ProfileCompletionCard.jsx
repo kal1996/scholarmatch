@@ -1,7 +1,5 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import Icon from "./Icon";
-import { ICON, MATCH_FIELDS, PROFILE_FIELDS, isFilled } from "./constants";
 
 function ProfileRing({ percent }) {
   const radius = 36;
@@ -37,15 +35,16 @@ function ProfileRing({ percent }) {
 }
 
 export default function ProfileCompletionCard({ profile }) {
-  const filledCount = profile
-    ? PROFILE_FIELDS.filter((f) => isFilled(profile[f.key])).length
-    : 0;
-
-  const percent = Math.round((filledCount / PROFILE_FIELDS.length) * 100);
-
-  const missingMatchFields = PROFILE_FIELDS.filter(
-    (field) => MATCH_FIELDS.includes(field.key) && !(profile && isFilled(profile[field.key]))
-  );
+  const percent = Number(profile?.profileCompletion || 0);
+  const missingItems = [
+    !profile?.degreeLevel ? "Degree level" : null,
+    !(profile?.fieldOfStudy || profile?.major) ? "Field of study" : null,
+    profile?.gpa === null || profile?.gpa === undefined ? "GPA" : null,
+    !profile?.graduationYear ? "Graduation year" : null,
+    !profile?.preferredCountries?.length ? "Preferred country" : null,
+    !profile?.isCvValidated ? "Validated CV / Resume" : null,
+    !profile?.isTranscriptValidated ? "Readable academic transcript" : null,
+  ].filter(Boolean);
 
   return (
     <section className="reveal card" style={{ "--delay": "260ms" }} aria-label="Profile Status">
@@ -58,7 +57,7 @@ export default function ProfileCompletionCard({ profile }) {
               : "bg-brand-50 text-brand-700 border border-brand-200"
           }`}
         >
-          {percent === 100 ? "Complete" : `${filledCount}/${PROFILE_FIELDS.length} Fields`}
+          {percent === 100 ? "Ready to Apply" : `${percent}% ready`}
         </span>
       </div>
 
@@ -66,28 +65,28 @@ export default function ProfileCompletionCard({ profile }) {
         <ProfileRing percent={percent} />
         <div>
           <p className="font-bold text-sm text-slate-900">
-            {percent === 100 ? "All Details Provided" : "Strengthen Your Matches"}
+            {percent === 100 ? "All application requirements complete" : "Complete your application profile"}
           </p>
           <p className="mt-0.5 text-xs text-slate-500">
             {percent === 100
-              ? "Your profile is fully optimized for our recommendation algorithm."
-              : `${PROFILE_FIELDS.length - filledCount} more field(s) can improve match accuracy.`}
+              ? "Your academic details and both required documents have passed readiness checks."
+              : `${missingItems.length} requirement(s) remain before you can apply.`}
           </p>
         </div>
       </div>
 
-      {missingMatchFields.length > 0 && (
+      {missingItems.length > 0 && (
         <div className="mt-4 rounded-2xl border border-accent-200 bg-accent-50/70 p-3 text-xs text-accent-800">
-          <p className="font-semibold">Missing key matching fields:</p>
+          <p className="font-semibold">Still needed:</p>
           <p className="mt-0.5 text-slate-600">
-            {missingMatchFields.map((f) => f.label).join(", ")}
+            {missingItems.join(", ")}
           </p>
         </div>
       )}
 
       <div className="mt-4">
-        <Link to="/student/profile" className="btn-secondary w-full py-2 text-xs font-bold">
-          {profile ? "Edit Academic Profile" : "Complete Profile Now"}
+        <Link to="/student/academic" className="btn-secondary w-full py-2 text-xs font-bold">
+          {percent === 100 ? "Review Profile & Documents" : "Complete Profile & Documents"}
         </Link>
       </div>
     </section>

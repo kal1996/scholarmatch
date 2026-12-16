@@ -5,14 +5,33 @@ import { ICON, dateKey, daysLeft, deadlineLabel, formatDate } from "./constants"
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-export default function DeadlineCalendar({ events }) {
+export default function DeadlineCalendar({
+  events,
+  saved = [],
+  applications = [],
+  onSelectDate,
+}) {
   const today = new Date();
   const [viewMonth, setViewMonth] = useState(new Date(today.getFullYear(), today.getMonth(), 1));
   const [selectedKey, setSelectedKey] = useState(null);
 
+  // Normalize events list from either `events` prop or `saved` + `applications`
+  const calendarEvents = Array.isArray(events)
+    ? events
+    : [
+        ...saved.map((item) => ({
+          type: "saved",
+          scholarship: item?.scholarship || item,
+        })),
+        ...applications.map((app) => ({
+          type: "applied",
+          scholarship: app?.scholarship || app,
+        })),
+      ];
+
   const byDay = {};
-  events.forEach((event) => {
-    if (event.scholarship?.deadline) {
+  calendarEvents.forEach((event) => {
+    if (event?.scholarship?.deadline) {
       const key = dateKey(event.scholarship.deadline);
       byDay[key] = [...(byDay[key] || []), event];
     }
@@ -29,8 +48,8 @@ export default function DeadlineCalendar({ events }) {
     ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
   ];
 
-  const upcoming = events
-    .filter((e) => e.scholarship?.deadline && daysLeft(e.scholarship.deadline) >= 0)
+  const upcoming = calendarEvents
+    .filter((e) => e?.scholarship?.deadline && daysLeft(e.scholarship.deadline) >= 0)
     .sort((a, b) => new Date(a.scholarship.deadline) - new Date(b.scholarship.deadline))
     .slice(0, 3);
 
