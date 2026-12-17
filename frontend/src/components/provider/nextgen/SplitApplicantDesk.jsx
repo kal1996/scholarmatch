@@ -176,10 +176,10 @@ export default function SplitApplicantDesk({
   return (
     <div className="space-y-5 animate-fade-in">
       {/* Top Filter Toolbar */}
-      <div className="flex flex-col justify-between gap-3 rounded-3xl border border-[#E7E5E4] bg-white p-4 shadow-[0_4px_20px_-8px_rgba(28,25,23,0.06)] lg:flex-row lg:items-center">
+      <div className="flex flex-col justify-between gap-3 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm lg:flex-row lg:items-center dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex items-center gap-2 rounded-2xl border border-[#E7E5E4] bg-[#F9F8F6] px-3 py-2 text-xs">
-            <Filter className="h-3.5 w-3.5 text-[#047857]" aria-hidden="true" />
+          <div className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-950/60">
+            <Filter className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
             <label htmlFor="ats-scholarship-filter" className="sr-only">
               Filter by Scholarship
             </label>
@@ -190,7 +190,7 @@ export default function SplitApplicantDesk({
                 setScholarshipFilter(e.target.value);
                 setSelectedId(null);
               }}
-              className="max-w-[230px] cursor-pointer bg-transparent font-bold text-[#1C1917] focus:outline-none"
+              className="max-w-[230px] cursor-pointer bg-transparent font-bold text-slate-900 focus:outline-none dark:text-slate-100"
             >
               <option value="ALL">All Scholarships ({applications.length})</option>
               {scholarships.map((s) => (
@@ -203,7 +203,7 @@ export default function SplitApplicantDesk({
 
           <div className="relative flex-1 sm:min-w-[220px]">
             <Search
-              className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#57534E]"
+              className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
               aria-hidden="true"
             />
             <input
@@ -212,7 +212,7 @@ export default function SplitApplicantDesk({
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Filter candidate, university, major..."
               aria-label="Filter candidates"
-              className="w-full rounded-2xl border border-[#E7E5E4] bg-[#F9F8F6] py-2 pr-3 pl-8 text-xs font-medium text-[#1C1917] focus:border-[#047857] focus:bg-white focus:outline-none"
+              className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2 pr-3 pl-8 text-xs font-medium text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-100"
             />
           </div>
         </div>
@@ -227,8 +227,8 @@ export default function SplitApplicantDesk({
                 onClick={() => setStatusFilter(st.id)}
                 className={`cursor-pointer rounded-full px-3 py-1.5 text-xs font-bold transition ${
                   active
-                    ? "bg-[#18181B] text-white"
-                    : "border border-[#E7E5E4] bg-[#F9F8F6] text-[#57534E] hover:bg-white hover:text-[#1C1917]"
+                    ? "bg-gradient-to-r from-sky-400 via-cyan-500 to-blue-500 text-white shadow-md shadow-sky-200/60"
+                    : "border border-slate-200 bg-slate-50 text-slate-600 hover:border-indigo-300 hover:bg-white hover:text-indigo-700 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-300"
                 }`}
               >
                 {st.label}
@@ -240,12 +240,12 @@ export default function SplitApplicantDesk({
 
       {/* Split-Screen ATS Grid */}
       {sortedCandidates.length === 0 ? (
-        <div className="rounded-3xl border border-dashed border-[#E7E5E4] bg-white p-12 text-center">
-          <UserCheck className="mx-auto h-9 w-9 text-[#57534E]/60" aria-hidden="true" />
-          <h3 className="mt-3 text-base font-extrabold text-[#1C1917]">
+        <div className="rounded-3xl border border-dashed border-slate-200 bg-white p-12 text-center dark:border-slate-800 dark:bg-slate-900">
+          <UserCheck className="mx-auto h-9 w-9 text-slate-400" aria-hidden="true" />
+          <h3 className="mt-3 text-base font-extrabold text-slate-900 dark:text-slate-50">
             No candidates match these criteria
           </h3>
-          <p className="mt-1 text-xs text-[#57534E]">
+          <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
             Switch scholarship or status filters above to review the rest of your applicant pool.
           </p>
         </div>
@@ -254,7 +254,7 @@ export default function SplitApplicantDesk({
           {/* LEFT COLUMN (5/12): Candidate Queue Sorted by AI Match Score Descending */}
           <div className="space-y-3 lg:col-span-5">
             <div className="flex items-center justify-between px-1">
-              <span className="text-xs font-extrabold tracking-wider text-[#57534E] uppercase">
+              <span className="text-xs font-extrabold tracking-wider text-slate-600 uppercase dark:text-slate-300">
                 Ranked Candidates ({sortedCandidates.length})
               </span>
               <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#047857]">
@@ -294,7 +294,7 @@ export default function SplitApplicantDesk({
                           className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl text-xs font-extrabold ${
                             isSelected
                               ? "bg-[#047857] text-white"
-                              : "bg-[#18181B] text-[#D1FAE5]"
+                              : "bg-gradient-to-r from-sky-400 via-cyan-500 to-blue-500 text-white shadow-md shadow-sky-200/60"
                           }`}
                         >
                           {getProviderInitials(candidate.user?.name || "Student")}
@@ -402,7 +402,7 @@ export default function SplitApplicantDesk({
                     <div className="p-6">
                       <div className="flex flex-wrap items-start justify-between gap-4">
                         <div className="flex items-start gap-3.5">
-                          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#18181B] text-sm font-extrabold text-[#10B981]">
+                          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 to-teal-500 text-sm font-extrabold text-white">
                             {getProviderInitials(activeCandidate.user?.name || "A")}
                           </span>
                           <div>
@@ -722,7 +722,7 @@ export default function SplitApplicantDesk({
                             type="button"
                             disabled={busyDecision}
                             onClick={() => handleDecision("SHORTLISTED")}
-                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-2xl border border-[#E7E5E4] bg-white px-4 py-2 text-xs font-extrabold text-[#1C1917] transition hover:border-[#047857] hover:text-[#047857] disabled:opacity-50"
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-2xl border border-sky-200 bg-gradient-to-r from-sky-50 to-cyan-50 px-4 py-2 text-xs font-extrabold text-sky-700 shadow-sm transition hover:from-sky-100 hover:to-cyan-100 disabled:opacity-50"
                           >
                             <Award className="h-3.5 w-3.5 text-[#047857]" aria-hidden="true" />
                             Shortlist
@@ -732,7 +732,7 @@ export default function SplitApplicantDesk({
                             type="button"
                             disabled={busyDecision}
                             onClick={() => handleDecision("ACCEPTED")}
-                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-2xl bg-[#047857] px-4 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-[#064E3B] disabled:opacity-50"
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-2xl bg-gradient-to-r from-sky-400 via-cyan-500 to-blue-500 px-4 py-2 text-xs font-extrabold text-white shadow-md shadow-sky-200/60 transition hover:from-sky-500 hover:via-cyan-600 hover:to-blue-600 disabled:opacity-50"
                           >
                             <CheckCircle2 className="h-3.5 w-3.5 text-[#D1FAE5]" aria-hidden="true" />
                             Accept

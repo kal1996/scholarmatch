@@ -360,7 +360,7 @@ export default function FindScholarshipsView({
       {selectedScholarship && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-fade-in">
           <div className="w-full max-w-2xl rounded-3xl bg-white shadow-lift border border-slate-200 overflow-hidden animate-pop flex flex-col max-h-[90vh]">
-            <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 p-6 text-white flex items-center justify-between">
+            <div className="border-b border-sky-200/80 bg-gradient-to-r from-sky-50 via-cyan-50/70 to-blue-50 p-6 text-slate-900 flex items-center justify-between">
               <div>
                 <span className="text-xs text-brand-300 font-semibold">{selectedScholarship.provider}</span>
                 <h3 className="text-lg font-bold">{selectedScholarship.title}</h3>

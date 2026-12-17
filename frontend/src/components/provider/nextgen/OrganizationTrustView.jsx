@@ -137,7 +137,7 @@ export default function OrganizationTrustView({
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E7E5E4] pb-4">
           <div className="flex items-center gap-3.5">
             <div className="relative">
-              <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl bg-[#18181B] text-base font-extrabold text-[#10B981] shadow-sm">
+              <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-600 to-teal-500 text-base font-extrabold text-white shadow-sm">
                 {form.logoDataUrl ? (
                   <img
                     src={form.logoDataUrl}

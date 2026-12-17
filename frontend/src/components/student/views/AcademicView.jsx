@@ -129,24 +129,24 @@ export default function AcademicView({ profile, onProfileUpdated, addToast, onNa
       </div>
 
       {/* Banner */}
-      <div className="rounded-3xl bg-gradient-to-r from-brand-900 via-indigo-900 to-brand-950 p-8 text-white shadow-soft">
+      <div className="rounded-3xl border border-sky-200/80 bg-gradient-to-r from-sky-50 via-cyan-50/70 to-blue-50 p-8 text-slate-900 shadow-soft">
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
           <div>
-            <span className="rounded-full bg-brand-400/20 border border-brand-300/30 px-3 py-1 text-xs font-semibold text-brand-200">
+            <span className="rounded-full border border-sky-200 bg-white/70 px-3 py-1 text-xs font-semibold text-sky-700">
               Matching Engine Data
             </span>
             <h2 className="text-2xl font-bold mt-2">Academic Information & Credentials</h2>
-            <p className="text-sm text-slate-300 mt-1 max-w-xl">
+            <p className="text-sm text-slate-600 mt-1 max-w-xl">
               ScholarMatch uses your GPA, field of study, and education level to match you with verified grants and fully-funded scholarships worldwide.
             </p>
           </div>
 
           <div className="rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 p-4 text-center shrink-0 min-w-36">
-            <span className="text-xs text-brand-200 block">Current GPA</span>
-            <span className="text-3xl font-extrabold text-white">
+            <span className="text-xs text-sky-700 block">Current GPA</span>
+            <span className="text-3xl font-extrabold text-slate-900">
               {form.gpa ? Number(form.gpa).toFixed(2) : "—"}
             </span>
-            <span className="text-xs text-slate-300 block">out of 4.00</span>
+            <span className="text-xs text-slate-500 block">out of 4.00</span>
           </div>
         </div>
       </div>

@@ -132,7 +132,7 @@ export default function DocumentsView({ addToast }) {
               setError("");
               setModalOpen(true);
             }}
-            className="px-5 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition shadow-md cursor-pointer shrink-0"
+            className="px-5 py-3 rounded-2xl bg-gradient-to-r from-sky-400 via-cyan-500 to-blue-500 hover:from-sky-500 hover:via-cyan-600 hover:to-blue-600 text-white font-bold text-xs transition shadow-md shadow-sky-200/60 cursor-pointer shrink-0"
           >
             + Upload New Document
           </button>
@@ -301,7 +301,7 @@ export default function DocumentsView({ addToast }) {
                   type="file"
                   accept=".pdf,.docx,.jpg,.jpeg,.png"
                   onChange={(e) => setSelectedFile(e.target.files[0] || null)}
-                  className="text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-700 cursor-pointer"
+                  className="text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-gradient-to-r file:from-sky-400 file:via-cyan-500 file:to-blue-500 file:text-white hover:file:from-sky-500 hover:file:via-cyan-600 hover:file:to-blue-600 cursor-pointer"
                 />
                 {selectedFile && (
                   <p className="text-xs font-bold text-emerald-600 mt-1">
@@ -332,7 +332,7 @@ export default function DocumentsView({ addToast }) {
                 <button
                   type="submit"
                   disabled={uploading}
-                  className="px-6 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition shadow-sm disabled:opacity-50 cursor-pointer"
+                  className="px-6 py-2 rounded-xl bg-gradient-to-r from-sky-400 via-cyan-500 to-blue-500 hover:from-sky-500 hover:via-cyan-600 hover:to-blue-600 text-white font-bold text-xs transition shadow-md shadow-sky-200/60 disabled:opacity-50 cursor-pointer"
                 >
                   {uploading ? "Submitting..." : "Upload Document"}
                 </button>

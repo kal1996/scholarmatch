@@ -92,7 +92,7 @@ export default function RecommendedView({
             onClick={() => setTierFilter("ALL")}
             className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${
               tierFilter === "ALL"
-                ? "bg-blue-600 text-white"
+                ? "bg-gradient-to-r from-sky-400 via-cyan-500 to-blue-500 text-white shadow-md shadow-sky-200/60"
                 : "bg-slate-100 text-slate-600 hover:bg-slate-200"
             }`}
           >
@@ -103,7 +103,7 @@ export default function RecommendedView({
             onClick={() => setTierFilter("HIGH")}
             className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${
               tierFilter === "HIGH"
-                ? "bg-blue-600 text-white"
+                ? "bg-gradient-to-r from-sky-400 via-cyan-500 to-blue-500 text-white shadow-md shadow-sky-200/60"
                 : "bg-slate-100 text-slate-600 hover:bg-slate-200"
             }`}
           >
@@ -114,7 +114,7 @@ export default function RecommendedView({
             onClick={() => setTierFilter("MEDIUM")}
             className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${
               tierFilter === "MEDIUM"
-                ? "bg-blue-600 text-white"
+                ? "bg-gradient-to-r from-sky-400 via-cyan-500 to-blue-500 text-white shadow-md shadow-sky-200/60"
                 : "bg-slate-100 text-slate-600 hover:bg-slate-200"
             }`}
           >

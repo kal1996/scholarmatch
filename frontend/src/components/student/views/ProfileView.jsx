@@ -131,7 +131,7 @@ export default function ProfileView({ user, profile, onProfileUpdated, addToast,
       </div>
 
       {/* Header */}
-      <div className="rounded-3xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 p-8 text-white shadow-soft">
+      <div className="rounded-3xl border border-sky-200/80 bg-gradient-to-r from-sky-50 via-cyan-50/70 to-blue-50 p-8 text-slate-900 shadow-soft">
         <div className="flex flex-col sm:flex-row items-center gap-6">
           <div className="relative group">
             {form.profilePicture ? (
@@ -141,7 +141,7 @@ export default function ProfileView({ user, profile, onProfileUpdated, addToast,
                 className="h-24 w-24 rounded-3xl object-cover ring-4 ring-white/20 shadow-xl"
               />
             ) : (
-              <div className="flex h-24 w-24 items-center justify-center rounded-3xl bg-gradient-to-br from-brand-500 to-violet-500 text-3xl font-extrabold text-white shadow-xl ring-4 ring-white/20">
+              <div className="flex h-24 w-24 items-center justify-center rounded-3xl bg-gradient-to-r from-sky-400 via-cyan-500 to-blue-500 text-3xl font-extrabold text-white shadow-xl ring-4 ring-white/20">
                 {(form.name || "S").charAt(0).toUpperCase()}
               </div>
             )}
@@ -168,7 +168,7 @@ export default function ProfileView({ user, profile, onProfileUpdated, addToast,
                 </span>
               )}
             </div>
-            <p className="text-slate-300 text-sm mt-1">{form.email}</p>
+            <p className="text-slate-600 text-sm mt-1">{form.email}</p>
             <p className="text-xs text-brand-300 mt-2">
               Keep your personal information accurate to streamline scholarship applications.
             </p>

@@ -308,7 +308,44 @@ class LocalStore {
       },
 
       async findFirst({ where, select, include }) {
-        return this.findUnique({ where, select, include });
+        let found = null;
+        if (where.resetPasswordToken !== undefined) {
+          found = store.data.users.find(
+            (u) =>
+              u.resetPasswordToken === where.resetPasswordToken &&
+              u.resetPasswordExpires &&
+              new Date(u.resetPasswordExpires).getTime() >
+                (where.resetPasswordExpires?.gt
+                  ? new Date(where.resetPasswordExpires.gt).getTime()
+                  : Date.now())
+          ) || null;
+        } else {
+          found = await this.findUnique({ where, select, include });
+          if (found) return found;
+        }
+
+        if (!found) return null;
+
+        const copy = { ...found };
+        if (include) {
+          if (include.profile) {
+            copy.profile = store.data.studentProfiles.find((p) => p.userId === copy.id) || null;
+          }
+          if (include.organizerProfile) {
+            copy.organizerProfile = store.data.organizerProfiles.find((p) => p.userId === copy.id) || null;
+          }
+          if (include.recommenderProfile) {
+            copy.recommenderProfile = store.data.recommenderProfiles.find((p) => p.userId === copy.id) || null;
+          }
+        }
+        if (select) {
+          const res = {};
+          for (const key of Object.keys(select)) {
+            if (select[key]) res[key] = copy[key];
+          }
+          return res;
+        }
+        return copy;
       },
 
       async create({ data }) {
@@ -325,6 +362,8 @@ class LocalStore {
           avatar: data.avatar || null,
           isActive: data.isActive !== false,
           isEmailVerified: true,
+          resetPasswordToken: data.resetPasswordToken || null,
+          resetPasswordExpires: data.resetPasswordExpires || null,
           createdAt: now,
           updatedAt: now,
         };

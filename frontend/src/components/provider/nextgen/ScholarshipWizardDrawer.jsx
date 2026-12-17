@@ -351,7 +351,7 @@ export default function ScholarshipWizardDrawer({
                     aria-current={step === 1 ? "step" : undefined}
                     className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 font-bold transition ${
                       step === 1
-                        ? "bg-[#18181B] text-white"
+                        ? "bg-gradient-to-r from-sky-400 via-cyan-500 to-blue-500 text-white shadow-md shadow-sky-200/60"
                         : "bg-[#D1FAE5] text-[#047857]"
                     }`}
                   >
@@ -369,11 +369,11 @@ export default function ScholarshipWizardDrawer({
                     aria-current={step === 2 ? "step" : undefined}
                     className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 font-bold transition ${
                       step === 2
-                        ? "bg-[#18181B] text-white"
+                        ? "bg-gradient-to-r from-sky-400 via-cyan-500 to-blue-500 text-white shadow-md shadow-sky-200/60"
                         : "border border-[#E7E5E4] bg-[#F9F8F6] text-[#57534E]"
                     }`}
                   >
-                    <span className="flex h-4 w-4 items-center justify-center rounded-full bg-black/10 text-[10px]">
+                    <span className="flex h-4 w-4 items-center justify-center rounded-full bg-white/20 text-[10px]">
                       2
                     </span>
                     AI Matching Criteria
@@ -442,7 +442,7 @@ export default function ScholarshipWizardDrawer({
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#18181B] px-3 py-1 text-[11px] font-bold text-white transition hover:bg-[#047857]"
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-gradient-to-r from-sky-400 via-cyan-500 to-blue-500 px-3 py-1 text-[11px] font-bold text-white shadow-md shadow-sky-200/60 transition hover:from-sky-500 hover:via-cyan-600 hover:to-blue-600"
                     >
                       <ImagePlus className="h-3.5 w-3.5 text-[#10B981]" aria-hidden="true" />
                       Upload Image
@@ -887,7 +887,7 @@ export default function ScholarshipWizardDrawer({
               <button
                 type="button"
                 onClick={() => goToStep(2)}
-                className="inline-flex cursor-pointer items-center gap-2 rounded-2xl bg-[#18181B] px-5 py-2.5 text-xs font-extrabold text-white transition hover:bg-[#047857]"
+                className="inline-flex cursor-pointer items-center gap-2 rounded-2xl bg-gradient-to-r from-sky-400 via-cyan-500 to-blue-500 px-5 py-2.5 text-xs font-extrabold text-white shadow-md shadow-sky-200/60 transition hover:from-sky-500 hover:via-cyan-600 hover:to-blue-600"
               >
                 Continue to AI Criteria
                 <ArrowRight className="h-3.5 w-3.5 text-[#10B981]" aria-hidden="true" />

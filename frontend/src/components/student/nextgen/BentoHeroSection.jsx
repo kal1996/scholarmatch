@@ -54,12 +54,8 @@ export default function BentoHeroSection({
       {/* Header Row */}
       <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
         <div>
-          <p className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-teal-600 uppercase dark:text-teal-400">
-            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            AI Match Intelligence
-          </p>
-          <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 dark:text-slate-50 sm:text-3xl">
-            Welcome back, <span className="text-indigo-600 dark:text-indigo-400">{firstName}</span>
+          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-slate-50 sm:text-3xl">
+            Welcome back, <span className="bg-gradient-to-r from-sky-500 to-cyan-400 bg-clip-text text-transparent">{firstName}</span>
           </h1>
         </div>
         <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
@@ -77,7 +73,7 @@ export default function BentoHeroSection({
       {/* Asymmetric 60 / 40 Bento Grid */}
       <div className="grid gap-5 lg:grid-cols-12">
         {/* LEFT (60% -> 7/12 cols): AI Match Spotlight Card */}
-        <article className="group relative flex flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm transition-all hover:shadow-md dark:border-slate-800 dark:bg-slate-900 lg:col-span-7">
+        <article className="group relative flex flex-col overflow-hidden rounded-3xl border border-sky-200/80 bg-gradient-to-r from-sky-50 to-cyan-50 shadow-sm transition-all hover:shadow-md dark:border-slate-800 dark:bg-slate-900 lg:col-span-7">
           {scholarship ? (
             <div className="flex h-full flex-col sm:flex-row">
               {/* Organization Banner Image */}
@@ -96,7 +92,7 @@ export default function BentoHeroSection({
 
                 <div className="absolute inset-x-3.5 bottom-3.5 flex items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-2 rounded-2xl border border-slate-200/80 bg-white/95 px-2.5 py-1.5 shadow-sm backdrop-blur-md dark:border-slate-700 dark:bg-slate-900/95">
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-[10px] font-extrabold text-white">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-gradient-to-r from-sky-400 via-cyan-500 to-blue-500 text-[10px] font-extrabold text-white shadow-sm shadow-sky-200/60">
                       {getProviderInitials(providerName)}
                     </span>
                     <span className="truncate text-xs font-bold text-slate-900 dark:text-slate-100">
@@ -199,7 +195,7 @@ export default function BentoHeroSection({
                     <button
                       type="button"
                       onClick={() => onInspectSpotlight(scholarship)}
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50/50 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-indigo-500/60"
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-2xl border border-sky-200 bg-gradient-to-r from-sky-50 to-cyan-50 px-3.5 py-2.5 text-xs font-bold text-sky-700 shadow-sm transition hover:from-sky-100 hover:to-cyan-100 dark:border-sky-800/70 dark:bg-slate-800 dark:text-sky-300"
                     >
                       Details
                       <ArrowUpRight className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
@@ -211,7 +207,7 @@ export default function BentoHeroSection({
                       className={`inline-flex cursor-pointer items-center gap-1.5 rounded-2xl px-4 py-2.5 text-xs font-bold transition ${
                         isApplied(scholarship.id)
                           ? "border border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950/50 dark:text-emerald-300"
-                          : "bg-indigo-600 text-white shadow-sm hover:-translate-y-0.5 hover:bg-indigo-700"
+                          : "bg-gradient-to-r from-sky-400 via-cyan-500 to-blue-500 text-white shadow-md shadow-sky-200/60 hover:from-sky-500 hover:via-cyan-600 hover:to-blue-600 hover:-translate-y-0.5"
                       }`}
                     >
                       {isApplied(scholarship.id) ? (

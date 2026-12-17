@@ -255,7 +255,7 @@ export default function ApplicantReviewModal({
                 disabled={updating}
                 onClick={() => handleStatusChange("SHORTLISTED")}
                 className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
-                  status === "SHORTLISTED" ? "bg-indigo-600 text-white border-indigo-600" : "bg-white text-indigo-700 border-indigo-300 hover:bg-indigo-50"
+                  status === "SHORTLISTED" ? "bg-gradient-to-r from-sky-400 via-cyan-500 to-blue-500 text-white border-sky-400" : "bg-white text-sky-700 border-sky-200 hover:bg-sky-50"
                 }`}
               >
                 Shortlist
@@ -372,7 +372,7 @@ export default function ApplicantReviewModal({
                     type="button"
                     disabled={updating}
                     onClick={() => handleSaveEvaluation()}
-                    className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer"
+                    className="px-4 py-2 rounded-xl bg-gradient-to-r from-sky-400 via-cyan-500 to-blue-500 hover:from-sky-500 hover:via-cyan-600 hover:to-blue-600 text-white text-xs font-bold cursor-pointer shadow-md shadow-sky-200/60"
                   >
                     Save Evaluation Score Only
                   </button>

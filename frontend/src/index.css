@@ -68,13 +68,59 @@
 }
 
 .student-dashboard-shell .btn-primary {
-  background-color: #4f46e5;
+  background-image: linear-gradient(to right, #38bdf8, #06b6d4, #3b82f6);
+  box-shadow: 0 4px 12px -4px rgba(14, 165, 233, 0.35);
 }
 
 .student-dashboard-shell .btn-primary:hover:not(:disabled) {
-  background-color: #4338ca;
-  box-shadow: 0 8px 20px -6px rgba(79, 70, 229, 0.45);
+  background-image: linear-gradient(to right, #0ea5e9, #0891b2, #2563eb);
+  box-shadow: 0 8px 20px -6px rgba(125, 211, 252, 0.7);
   transform: translateY(-1px);
+}
+
+/* Core light water-blue dashboard palette. */
+.student-dashboard-shell,
+.provider-dashboard-shell {
+  background-color: #f4f9fd;
+}
+
+.student-dashboard-shell .card,
+.provider-dashboard-shell .card {
+  border-color: #e0f2fe;
+  background-color: #ffffff;
+}
+
+/* Readability guard: light water-blue surfaces use ocean-navy text,
+   while bright primary-gradient actions keep white label text. */
+.student-dashboard-shell :is(h1, h2, h3),
+.provider-dashboard-shell :is(h1, h2, h3) {
+  color: #0f172a;
+}
+
+.student-dashboard-shell :is(button, a)[class*="from-sky-400"],
+.provider-dashboard-shell :is(button, a)[class*="from-sky-400"] {
+  color: #0f172a;
+}
+
+/* Keep dashboard surfaces colorful rather than relying on near-black neutrals. */
+.student-dashboard-shell [class*="text-[#1C1917]"],
+.provider-dashboard-shell [class*="text-[#1C1917]"] {
+  color: #0f172a;
+}
+
+.student-dashboard-shell [class*="text-[#57534E]"],
+.provider-dashboard-shell [class*="text-[#57534E]"] {
+  color: #475569;
+}
+
+.student-dashboard-shell [class*="border-[#E7E5E4]"],
+.provider-dashboard-shell [class*="border-[#E7E5E4]"] {
+  border-color: #e2e8f0;
+}
+
+.student-dashboard-shell [class*="bg-[#F9F8F6]"],
+.provider-dashboard-shell [class*="bg-[#F9F8F6]"] {
+  background-color: #f8fafc;
 }
 
 /* Custom UI Component Classes */

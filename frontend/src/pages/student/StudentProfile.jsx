@@ -573,7 +573,7 @@ function StudentProfile() {
       ) : (
         <form onSubmit={handleSubmit} noValidate className="space-y-6">
           {/* ---------- Header ---------- */}
-          <section className="reveal relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-800 via-brand-600 to-violet-600 p-8 text-white shadow-lift">
+          <section className="reveal relative overflow-hidden rounded-3xl border border-sky-200/80 bg-gradient-to-r from-sky-50 via-cyan-50/70 to-blue-50 p-8 text-slate-900 shadow-lift">
             <div className="animate-float pointer-events-none absolute -top-16 -right-10 h-56 w-56 rounded-full bg-white/10 blur-2xl" />
 
             <div className="relative flex flex-wrap items-center gap-5">
@@ -581,19 +581,19 @@ function StudentProfile() {
                 {initialLetter}
               </span>
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold tracking-widest text-brand-200 uppercase">
+                <p className="text-sm font-semibold tracking-widest text-sky-700 uppercase">
                   {hasProfile ? "Your profile" : "Create your profile"}
                 </p>
-                <h1 className="mt-1 truncate text-3xl font-extrabold text-white">{user?.name}</h1>
-                <p className="truncate text-sm text-brand-100">{user?.email}</p>
+                <h1 className="mt-1 truncate text-3xl font-extrabold text-slate-900">{user?.name}</h1>
+                <p className="truncate text-sm text-slate-600">{user?.email}</p>
               </div>
-              <Link to="/student/dashboard" className="btn border border-white/40 text-white hover:bg-white/10">
+              <Link to="/student/dashboard" className="btn border border-sky-200 bg-white/70 text-sky-700 hover:bg-white">
                 Back to dashboard
               </Link>
             </div>
 
             {!hasProfile && (
-              <p className="relative mt-5 max-w-2xl text-brand-100">
+              <p className="relative mt-5 max-w-2xl text-slate-600">
                 Tell us about your studies. The four fields marked <strong>Used for matching</strong> decide
                 which scholarships we recommend, so fill those in first.
               </p>

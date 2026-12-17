@@ -121,7 +121,7 @@ export default function DiscoveryFeed({
                 onClick={() => setActiveFilter(chip.id)}
                 className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-all duration-200 ${
                   active
-                    ? "bg-indigo-600 text-white shadow-sm"
+                    ? "bg-gradient-to-r from-sky-400 via-cyan-500 to-blue-500 text-white shadow-md shadow-sky-200/60"
                     : "border border-slate-200 bg-slate-50 text-slate-600 hover:border-indigo-300 hover:bg-indigo-50/50 hover:text-indigo-700 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-300 dark:hover:border-indigo-500/60"
                 }`}
               >
@@ -223,7 +223,7 @@ export default function DiscoveryFeed({
               setActiveFilter("ALL");
               onClearSearch();
             }}
-            className="mt-4 cursor-pointer rounded-full bg-indigo-600 px-5 py-2 text-xs font-bold text-white transition hover:bg-indigo-700"
+            className="mt-4 cursor-pointer rounded-full bg-gradient-to-r from-sky-400 via-cyan-500 to-blue-500 px-5 py-2 text-xs font-bold text-white shadow-md shadow-sky-200/60 transition hover:from-sky-500 hover:via-cyan-600 hover:to-blue-600"
           >
             Reset All Filters
           </button>
@@ -281,7 +281,7 @@ export default function DiscoveryFeed({
                     {/* Bottom Overlay: Provider Logo Badge */}
                     <div className="absolute inset-x-3.5 bottom-3.5 flex items-center justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-2 rounded-2xl border border-slate-200/80 bg-white/95 px-2.5 py-1.5 shadow-xs backdrop-blur-md dark:border-slate-700 dark:bg-slate-900/95">
-                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-[10px] font-extrabold text-white">
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-gradient-to-r from-sky-400 via-cyan-500 to-blue-500 text-[10px] font-extrabold text-white shadow-sm">
                           {getProviderInitials(providerName)}
                         </span>
                         <span className="truncate text-xs font-bold text-slate-900 dark:text-slate-100">
@@ -296,7 +296,7 @@ export default function DiscoveryFeed({
                       </div>
 
                       {fullFund && (
-                        <span className="shrink-0 rounded-full bg-indigo-600/95 px-2.5 py-1 text-[10px] font-extrabold text-white backdrop-blur-md">
+                        <span className="shrink-0 rounded-full bg-gradient-to-r from-sky-400 via-cyan-500 to-blue-500 px-2.5 py-1 text-[10px] font-extrabold text-white shadow-sm backdrop-blur-md">
                           Full Funding
                         </span>
                       )}
@@ -371,7 +371,7 @@ export default function DiscoveryFeed({
                     className={`inline-flex cursor-pointer items-center gap-1.5 rounded-2xl px-3.5 py-2 text-xs font-bold transition ${
                       applied
                         ? "border border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950/50 dark:text-emerald-300"
-                        : "bg-indigo-600 text-white hover:bg-indigo-700"
+                        : "bg-gradient-to-r from-sky-400 via-cyan-500 to-blue-500 text-white shadow-md shadow-sky-200/60 hover:from-sky-500 hover:via-cyan-600 hover:to-blue-600"
                     }`}
                   >
                     {applied ? (
@@ -448,7 +448,7 @@ export default function DiscoveryFeed({
                     >
                       <th scope="row" className="px-5 py-3.5">
                         <div className="flex items-center gap-3">
-                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-xs font-extrabold text-white">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-r from-sky-400 via-cyan-500 to-blue-500 text-xs font-extrabold text-white shadow-sm shadow-sky-200/60">
                             {getProviderInitials(providerName)}
                           </span>
                           <div className="min-w-0 max-w-[260px]">
@@ -524,7 +524,7 @@ export default function DiscoveryFeed({
                             className={`inline-flex cursor-pointer items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold transition ${
                               applied
                                 ? "border border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950/50 dark:text-emerald-300"
-                                : "bg-indigo-600 text-white hover:bg-indigo-700"
+                                : "bg-gradient-to-r from-sky-400 via-cyan-500 to-blue-500 text-white shadow-md shadow-sky-200/60 hover:from-sky-500 hover:via-cyan-600 hover:to-blue-600"
                             }`}
                           >
                             {applied ? "Applied ✓" : "Quick Apply"}

@@ -162,7 +162,7 @@ export default function StudentSidebar({
                 className="h-11 w-11 rounded-2xl object-cover ring-2 ring-brand-100"
               />
             ) : (
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-600 to-violet-600 text-sm font-bold text-white shadow-soft">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-r from-sky-400 via-cyan-500 to-blue-500 text-sm font-bold text-white shadow-md shadow-sky-200/60">
                 {initials}
               </div>
             )}

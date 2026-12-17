@@ -35,12 +35,12 @@ function LoadingSkeleton() {
     <div className="space-y-6 animate-pulse" aria-busy="true" aria-label="Loading admissions portal">
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="h-32 rounded-3xl bg-[#E7E5E4]/65" />
+          <div key={i} className="h-32 rounded-3xl bg-slate-200/70 dark:bg-slate-800" />
         ))}
       </div>
       <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
         {[0, 1, 2].map((i) => (
-          <div key={i} className="h-80 rounded-3xl bg-[#E7E5E4]/55" />
+          <div key={i} className="h-80 rounded-3xl bg-slate-200/55 dark:bg-slate-800" />
         ))}
       </div>
     </div>
@@ -369,7 +369,7 @@ export default function ProviderDashboard() {
   }
 
   return (
-    <div className="provider-dashboard-shell flex min-h-screen bg-[#F9F8F6] text-[#1C1917]">
+    <div className="provider-dashboard-shell flex min-h-screen bg-[#F4F9FD] text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100">
       {/* Deep Obsidian Slate Navigation Rail */}
       <ProviderNavRail
         activeTab={activeTab}
@@ -496,22 +496,22 @@ export default function ProviderDashboard() {
 
       {/* Sign Out Confirmation */}
       {logoutModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#18181B]/55 p-4 backdrop-blur-xs animate-fade-in">
-          <div className="w-full max-w-sm space-y-4 rounded-3xl border border-[#E7E5E4] bg-white p-6 text-center shadow-2xl animate-pop">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FFE4E6] text-[#BE123C]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-xs animate-fade-in">
+          <div className="w-full max-w-sm space-y-4 rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-2xl animate-pop dark:border-slate-800 dark:bg-slate-900">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
               <LogOut className="h-5 w-5" aria-hidden="true" />
             </div>
-            <h3 className="text-base font-extrabold text-[#1C1917]">
+            <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-50">
               Sign out of Admissions Console?
             </h3>
-            <p className="text-xs leading-relaxed text-[#57534E]">
+            <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
               Active scholarship listings and applicant evaluations remain safely saved.
             </p>
             <div className="flex items-center justify-center gap-3 pt-2">
               <button
                 type="button"
                 onClick={() => setLogoutModalOpen(false)}
-                className="cursor-pointer rounded-2xl border border-[#E7E5E4] bg-[#F9F8F6] px-4 py-2 text-xs font-bold text-[#57534E] transition hover:bg-white hover:text-[#1C1917]"
+                className="cursor-pointer rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-bold text-slate-600 transition hover:bg-white hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
               >
                 Cancel
               </button>

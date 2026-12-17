@@ -7,6 +7,10 @@ const {
   login,
   forgotPassword,
   resetPassword,
+  googleOAuthStart,
+  googleOAuthCallback,
+  githubOAuthStart,
+  githubOAuthCallback,
 } = require("../controllers/authController");
 const { validateProviderDomainRequest } = require("../middleware/providerDomainValidation");
 
@@ -27,6 +31,10 @@ router.post("/login", login);
 
 // Forgot & reset password
 router.post("/forgot-password", forgotPassword);
-router.post("/reset-password", resetPassword);
+router.post("/reset-password/:token", resetPassword);
+router.get("/oauth/google", googleOAuthStart);
+router.get("/oauth/google/callback", googleOAuthCallback);
+router.get("/oauth/github", githubOAuthStart);
+router.get("/oauth/github/callback", githubOAuthCallback);
 
 module.exports = router;

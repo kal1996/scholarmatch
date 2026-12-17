@@ -276,21 +276,21 @@ export default function StudentProfileVerificationView({
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 animate-fade-in">
-      <header className="overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-indigo-950 to-brand-900 p-6 text-white shadow-soft sm:p-8">
+      <header className="overflow-hidden rounded-3xl border border-sky-200/80 bg-gradient-to-r from-sky-50 via-cyan-50/70 to-blue-50 p-6 text-slate-900 shadow-soft sm:p-8">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-indigo-100">
+            <span className="inline-flex items-center gap-2 rounded-full border border-sky-200 bg-white/70 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-sky-700">
               <GraduationCap className="h-4 w-4" /> Student Profile &amp; Verification
             </span>
             <h2 className="mt-3 font-display text-2xl font-extrabold sm:text-3xl">
               {completion === 100 ? "100% Ready to Apply" : `${completion}% Ready to Apply`}
             </h2>
-            <p className="mt-2 max-w-xl text-sm leading-relaxed text-indigo-100/80">
+            <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-600">
               Complete your academic profile and submit a CV and transcript. Transcript scans and photos are checked with OCR.
             </p>
           </div>
           <div className="w-full shrink-0 sm:w-56">
-            <div className="mb-2 flex items-center justify-between text-xs font-semibold text-indigo-100">
+            <div className="mb-2 flex items-center justify-between text-xs font-semibold text-slate-700">
               <span>Profile readiness</span><span>{completion}%</span>
             </div>
             <div
@@ -302,11 +302,11 @@ export default function StudentProfileVerificationView({
               aria-valuenow={completion}
             >
               <div
-                className="h-full rounded-full bg-emerald-400 transition-all duration-500"
+                className="h-full rounded-full bg-gradient-to-r from-sky-400 via-cyan-500 to-blue-500 transition-all duration-500"
                 style={{ width: `${completion}%` }}
               />
             </div>
-            <p className="mt-2 text-right text-[11px] text-indigo-100/75">
+            <p className="mt-2 text-right text-[11px] text-slate-500">
               {completion === 100 ? "All requirements complete" : `${checklist.filter((item) => !item.done).length} item(s) remaining`}
             </p>
           </div>

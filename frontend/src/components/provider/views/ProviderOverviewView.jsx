@@ -363,7 +363,7 @@ export default function ProviderOverviewView({
           </div>
 
           {/* Provider Reach & Matching Info */}
-          <div className="rounded-3xl border border-indigo-100 bg-gradient-to-br from-indigo-900 to-brand-900 text-white p-6 shadow-soft space-y-3">
+          <div className="rounded-3xl border border-sky-200/80 bg-gradient-to-r from-sky-50 via-cyan-50/70 to-blue-50 text-slate-900 p-6 shadow-soft space-y-3">
             <span className="text-[11px] font-bold uppercase tracking-wider text-brand-200 block">
               Global Matching Engine
             </span>

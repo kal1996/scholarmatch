@@ -185,7 +185,7 @@ export default function ProviderApplicationsView({
               onClick={() => setStatusFilter("SHORTLISTED")}
               className={`chip cursor-pointer py-1.5 px-3 text-xs ${
                 statusFilter === "SHORTLISTED"
-                  ? "bg-indigo-600 text-white font-bold"
+                  ? "bg-gradient-to-r from-sky-400 via-cyan-500 to-blue-500 text-white font-bold shadow-md shadow-sky-200/60"
                   : "bg-indigo-50 text-indigo-700 hover:bg-indigo-100"
               }`}
             >

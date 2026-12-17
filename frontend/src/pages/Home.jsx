@@ -1,1004 +1,382 @@
-import { useEffect, useMemo, useState, useCallback, useRef } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import {
+  ArrowRight,
+  BadgeCheck,
+  BookOpen,
+  BriefcaseBusiness,
+  ChevronDown,
+  FileCheck2,
+  GraduationCap,
+  Landmark,
+  MapPin,
+  Search,
+  ShieldCheck,
+  Sparkles,
+  Target,
+  UploadCloud,
+  Zap,
+} from "lucide-react";
 import api from "../api";
 import { useAuth } from "../context/AuthContext";
 
-const BOOKMARK_KEY = "scholarmatch_saved_ids";
-
-function formatDeadline(date) {
-  if (!date) return "No deadline";
-  try {
-    return new Intl.DateTimeFormat("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    }).format(new Date(date));
-  } catch {
-    return String(date);
-  }
-}
-
-function calculateMatchScore(item, user) {
-  let score = 88;
-  if (item.minimumGPA) {
-    if (item.minimumGPA <= 3.2) score += 5;
-    else if (item.minimumGPA <= 3.5) score += 3;
-    else score -= 2;
-  }
-  if (item.fundingAmount && item.fundingAmount >= 30000) {
-    score += 4;
-  }
-  return Math.min(99, Math.max(80, score));
-}
-
-function SearchIcon({ className = "h-5 w-5" }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-      <circle cx="11" cy="11" r="7" />
-      <path d="m20 20-3.5-3.5" />
-    </svg>
-  );
-}
-
-function ArrowIcon({ className = "h-4 w-4" }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-      <path d="M5 12h14M13 6l6 6-6 6" />
-    </svg>
-  );
-}
-
-function PlusIcon({ className = "h-4 w-4" }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M12 5v14M5 12h14" />
-    </svg>
-  );
-}
-
-export default function Home() {
-  const { user, isAuthenticated } = useAuth();
-  const navigate = useNavigate();
-
-  // Video playback ref & state for user control
-  const videoRef = useRef(null);
-  const [isPlaying, setIsPlaying] = useState(true);
-
-  // Dynamic scholarships state fetched from backend
-  const [scholarships, setScholarships] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  // Filters & Sorting (standardized to match other pages)
-  const [search, setSearch] = useState("");
-  const [degree, setDegree] = useState("ALL");
-  const [field, setField] = useState("ALL");
-  const [category, setCategory] = useState("ALL");
-  const [sortBy, setSortBy] = useState("match"); // 'match' | 'deadline' | 'funding'
-
-  // Saved bookmarks
-  const [savedIds, setSavedIds] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem(BOOKMARK_KEY)) || [1, 2];
-    } catch {
-      return [1, 2];
-    }
-  });
-
-  // Create post modal state
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState("");
-  const [successToast, setSuccessToast] = useState("");
-
-  // Form state for creating a new post
-  const [newPost, setNewPost] = useState({
-    title: "",
-    provider: "",
-    degreeLevel: "BACHELOR",
-    fieldOfStudy: "",
+const featuredFallback = [
+  {
+    id: "gondar",
+    title: "University of Gondar Excellence Grant",
+    provider: "University of Gondar",
     country: "Ethiopia",
-    fundingAmount: "",
-    currency: "USD",
-    deadline: "",
-    description: "",
-    eligibility: "",
-    applicationURL: "",
-  });
+    degreeLevel: "MASTER",
+    fieldOfStudy: "Computer Science",
+    fundingAmount: 15000,
+    match: 94,
+    image: "https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=900&q=85",
+  },
+  {
+    id: "mastercard",
+    title: "Mastercard Foundation Scholars Program",
+    provider: "Mastercard Foundation",
+    country: "Africa",
+    degreeLevel: "BACHELOR",
+    fieldOfStudy: "All disciplines",
+    fundingAmount: 35000,
+    match: 92,
+    image: "https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&w=900&q=85",
+  },
+  {
+    id: "daad",
+    title: "DAAD Postgraduate Scholarship",
+    provider: "German Academic Exchange Service",
+    country: "Germany",
+    degreeLevel: "MASTER",
+    fieldOfStudy: "Engineering",
+    fundingAmount: 28000,
+    match: 96,
+    image: "https://images.unsplash.com/photo-1498243691581-b145c3f54a5a?auto=format&fit=crop&w=900&q=85",
+  },
+];
 
-  // Fetch dynamic posts from backend API
-  const loadScholarships = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError("");
-      const response = await api.get("/scholarships");
-      const list = response.data.scholarships || [];
-      setScholarships(list);
-    } catch (err) {
-      console.error("Failed to fetch scholarships:", err);
-      setError("Unable to retrieve scholarship posts from the server. Please check your backend connection.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+function formatFunding(item) {
+  if (!item.fundingAmount) return "Full funding";
+  return `${item.currency || "USD"} ${Number(item.fundingAmount).toLocaleString()}`;
+}
+
+function Home() {
+  const navigate = useNavigate();
+  const { isAuthenticated } = useAuth();
+  const [scholarships, setScholarships] = useState([]);
+  const [search, setSearch] = useState("");
+  const [field, setField] = useState("All Fields");
+  const [degree, setDegree] = useState("All Degrees");
+  const [country, setCountry] = useState("All Countries");
 
   useEffect(() => {
-    loadScholarships();
-  }, [loadScholarships]);
+    api
+      .get("/scholarships")
+      .then((response) => setScholarships(response.data?.scholarships || []))
+      .catch(() => setScholarships([]));
+  }, []);
 
-  function toggleVideoPlayback() {
-    if (!videoRef.current) return;
-    if (videoRef.current.paused) {
-      videoRef.current.play();
-      setIsPlaying(true);
-    } else {
-      videoRef.current.pause();
-      setIsPlaying(false);
-    }
-  }
-
-  // Extract unique fields of study dynamically from real scholarships
-  const availableFields = useMemo(() => {
-    const set = new Set();
-    scholarships.forEach((item) => {
-      if (item.fieldOfStudy) {
-        set.add(item.fieldOfStudy.trim());
-      }
-    });
-    return Array.from(set).sort();
+  const featured = useMemo(() => {
+    if (!scholarships.length) return featuredFallback;
+    return scholarships.slice(0, 3).map((item, index) => ({
+      ...item,
+      match: [94, 92, 96][index] || 90,
+      image: featuredFallback[index].image,
+      provider: item.organizer?.organizationName || item.provider || "Verified provider",
+    }));
   }, [scholarships]);
 
-  // Dynamic filtering & sorting
-  const filteredScholarships = useMemo(() => {
-    const query = search.trim().toLowerCase();
-
-    let list = scholarships.filter((item) => {
-      if (degree !== "ALL") {
-        const itemDegree = (item.degreeLevel || "").toUpperCase();
-        if (itemDegree !== degree.toUpperCase()) return false;
-      }
-
-      if (field !== "ALL") {
-        const itemField = (item.fieldOfStudy || "").toLowerCase();
-        if (!itemField.includes(field.toLowerCase())) return false;
-      }
-
-      if (category === "CLOSING") {
-        if (!item.deadline) return false;
-        const diffDays = (new Date(item.deadline) - new Date()) / (1000 * 60 * 60 * 24);
-        if (diffDays < 0 || diffDays > 60) return false;
-      }
-      if (category === "HIGHEST") {
-        if (!item.fundingAmount || Number(item.fundingAmount) < 20000) return false;
-      }
-
-      if (query) {
-        const providerName = item.organizer?.organizationName || item.provider || "";
-        const haystack = `${item.title || ""} ${providerName} ${item.fieldOfStudy || ""} ${item.country || ""} ${item.description || ""}`.toLowerCase();
-        if (!haystack.includes(query)) return false;
-      }
-
-      return true;
-    });
-
-    list = [...list].sort((a, b) => {
-      if (sortBy === "deadline") {
-        return new Date(a.deadline || "2099-01-01") - new Date(b.deadline || "2099-01-01");
-      }
-      if (sortBy === "funding") {
-        return (Number(b.fundingAmount) || 0) - (Number(a.fundingAmount) || 0);
-      }
-      const scoreA = calculateMatchScore(a, user);
-      const scoreB = calculateMatchScore(b, user);
-      return scoreB - scoreA;
-    });
-
-    return list;
-  }, [scholarships, search, degree, field, category, sortBy, user]);
-
-  const upcomingDeadlines = useMemo(() => {
-    const now = new Date();
-    return [...scholarships]
-      .filter((s) => s.deadline && new Date(s.deadline) >= now)
-      .sort((a, b) => new Date(a.deadline) - new Date(b.deadline))
-      .slice(0, 3);
-  }, [scholarships]);
-
-  function toggleSaved(id) {
-    setSavedIds((current) => {
-      const next = current.includes(id)
-        ? current.filter((savedId) => savedId !== id)
-        : [...current, id];
-      localStorage.setItem(BOOKMARK_KEY, JSON.stringify(next));
-      return next;
-    });
-  }
-
-  function handleSearchSubmit(event) {
+  function handleSearch(event) {
     event.preventDefault();
     const params = new URLSearchParams();
     if (search.trim()) params.set("search", search.trim());
-    if (degree !== "ALL") params.set("degreeLevel", degree);
-    if (field !== "ALL") params.set("fieldOfStudy", field);
+    if (field !== "All Fields") params.set("fieldOfStudy", field);
+    if (degree !== "All Degrees") params.set("degreeLevel", degree);
+    if (country !== "All Countries") params.set("country", country);
     navigate(`/scholarships${params.toString() ? `?${params}` : ""}`);
   }
 
-  async function handleCreatePost(e) {
-    e.preventDefault();
-    if (!newPost.title.trim()) {
-      setSubmitError("Please enter a scholarship title.");
-      return;
-    }
-    if (!newPost.description.trim()) {
-      setSubmitError("Please provide an overview/description.");
-      return;
-    }
-    if (!newPost.deadline) {
-      setSubmitError("Please select a deadline date.");
-      return;
-    }
-
-    try {
-      setIsSubmitting(true);
-      setSubmitError("");
-
-      const payload = {
-        title: newPost.title.trim(),
-        description: newPost.description.trim(),
-        provider: newPost.provider.trim() || user?.name || "Global Scholarship Partner",
-        degreeLevel: newPost.degreeLevel || "BACHELOR",
-        fieldOfStudy: newPost.fieldOfStudy.trim() || null,
-        country: newPost.country.trim() || "International",
-        fundingAmount: newPost.fundingAmount ? Number(newPost.fundingAmount) : null,
-        currency: newPost.currency || "USD",
-        deadline: new Date(newPost.deadline).toISOString(),
-        eligibility: newPost.eligibility.trim() || null,
-        applicationURL: newPost.applicationURL.trim() || null,
-        isActive: true,
-      };
-
-      let response;
-      if (user?.role === "ORGANIZER") {
-        response = await api.post("/organizer/scholarships", payload);
-      } else {
-        response = await api.post("/scholarships", payload);
-      }
-
-      if (response.data?.success || response.status === 201 || response.status === 200) {
-        setIsModalOpen(false);
-        setSuccessToast(`"${payload.title}" was posted successfully! Dynamically loaded.`);
-        setNewPost({
-          title: "",
-          provider: "",
-          degreeLevel: "BACHELOR",
-          fieldOfStudy: "",
-          country: "Ethiopia",
-          fundingAmount: "",
-          currency: "USD",
-          deadline: "",
-          description: "",
-          eligibility: "",
-          applicationURL: "",
-        });
-
-        await loadScholarships();
-        setTimeout(() => setSuccessToast(""), 6000);
-      }
-    } catch (err) {
-      console.error("Failed to create scholarship post:", err);
-      setSubmitError(
-        err.response?.data?.message || "Failed to create scholarship. Please check required fields."
-      );
-    } finally {
-      setIsSubmitting(false);
-    }
-  }
-
   return (
-    <div className="min-h-screen flex flex-col bg-[#fbfcf7] text-slate-900 relative">
-      <main className="flex-1">
-      {/* Toast Notification */}
-      {successToast && (
-        <div className="fixed top-20 right-6 z-50 flex items-center gap-3 rounded-2xl bg-slate-900 px-5 py-4 text-white shadow-2xl border border-emerald-500/50 animate-bounce">
-          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500 text-white text-xs font-bold">
-            ✓
-          </span>
-          <p className="text-sm font-medium text-emerald-100">{successToast}</p>
-          <button
-            type="button"
-            onClick={() => setSuccessToast("")}
-            className="ml-2 text-sm text-white/70 hover:text-white cursor-pointer"
-          >
-            ✕
-          </button>
-        </div>
-      )}
-
-      {/* =========================================================
-          HOME PAGE HERO WITH VIDEO BACKGROUND (HOME PAGE ONLY)
-          ========================================================= */}
-      <section className="relative overflow-hidden bg-slate-950 text-white min-h-[560px] flex flex-col justify-center">
-        {/* VIDEO BACKGROUND CONTAINER */}
-        <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none select-none">
-          <video
-            ref={videoRef}
-            autoPlay
-            loop
-            muted
-            playsInline
-            poster="/hero.png"
-            className="h-full w-full object-cover object-center opacity-70 scale-105 transition-all duration-700"
-          >
-            <source src="/videos/hero-background.mp4" type="video/mp4" />
-            <source src="https://assets.mixkit.co/videos/preview/mixkit-university-campus-with-students-walking-43388-large.mp4" type="video/mp4" />
-            <source src="https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4" type="video/mp4" />
-          </video>
-          {/* Subtle dark gradient overlay to ensure text is crystal-clear and readable */}
-          <div className="absolute inset-0 bg-slate-950/55 backdrop-blur-[1px]" />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0e1726] via-transparent to-black/30" />
-        </div>
-
-        {/* Video Control & Status Pill */}
-        <div className="absolute top-4 right-6 z-20 hidden sm:flex items-center gap-2">
-          <button
-            type="button"
-            onClick={toggleVideoPlayback}
-            className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-black/40 px-3.5 py-1.5 text-xs font-semibold text-white backdrop-blur-md transition hover:bg-black/60 cursor-pointer"
-            title="Toggle video background playback"
-          >
-            <span className={`h-2 w-2 rounded-full ${isPlaying ? "bg-emerald-400 animate-pulse" : "bg-amber-400"}`} />
-            {isPlaying ? "Video Background Active" : "Video Paused"}
-            <span className="text-white/60">({isPlaying ? "Pause" : "Play"})</span>
-          </button>
-        </div>
-
-        {/* Hero Interactive Content */}
-        <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16 sm:py-20">
-          <div className="grid items-center gap-12 lg:grid-cols-[1.1fr_0.9fr]">
-            <div>
-              <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-slate-200 backdrop-blur-md">
-                <span className="h-2 w-2 rounded-full bg-[#f7ed72] animate-ping" />
-                Smart Matching for Every Student
-              </div>
-
-              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold leading-tight tracking-tight text-white drop-shadow-sm">
-                Discover scholarships
-                <br />
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-yellow-300 to-lime-300">
-                  that fit who you are.
+    <div className="min-h-screen overflow-hidden bg-white text-slate-900">
+      <main>
+        <section className="relative bg-gradient-to-r from-sky-100/90 via-cyan-50/60 to-white">
+          <div className="absolute right-[6%] top-12 h-56 w-56 rounded-full bg-cyan-300/10 blur-3xl" />
+          <div className="mx-auto grid max-w-[1180px] items-center gap-12 px-5 pb-16 pt-14 sm:px-8 sm:pb-20 sm:pt-18 lg:grid-cols-[1.08fr_0.92fr] lg:px-10 lg:py-20">
+            <div className="relative z-10">
+              <h1 className="max-w-[680px] text-[42px] font-extrabold leading-[1.07] tracking-[-0.045em] text-slate-900 sm:text-[58px] lg:text-[64px]">
+                Unlock Global Scholarships,
+                <span className="mt-1 block bg-gradient-to-r from-sky-500 via-cyan-500 to-blue-600 bg-clip-text text-transparent">
+                  Matched to Your Potential.
                 </span>
               </h1>
-
-              <p className="mt-5 max-w-xl text-base sm:text-lg leading-relaxed text-slate-200 drop-shadow-xs">
-                Find verified grants and fully funded scholarships worldwide, then track
-                applications and deadlines dynamically in one place.
+              <p className="mt-6 max-w-[620px] text-base leading-7 text-slate-600 sm:text-lg">
+                Stop scrolling through hundreds of irrelevant grants. Upload your CV and transcript once—our AI engine analyzes
+                your GPA, major, and goals to connect you with verified, high-match opportunities worldwide.
               </p>
-
-              <div className="mt-8 flex flex-wrap items-center gap-4">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(true)}
-                  className="flex items-center gap-2 rounded-xl bg-[#c8ed83] px-6 py-3.5 text-sm font-bold text-[#14281f] shadow-lg transition hover:bg-[#b8e271] active:scale-95 cursor-pointer"
-                >
-                  <PlusIcon className="h-4.5 w-4.5" />
-                  Post a Scholarship
-                </button>
+              <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                 <Link
                   to="/scholarships"
-                  className="flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-5 py-3.5 text-sm font-semibold text-white backdrop-blur-md transition hover:bg-white/20 cursor-pointer"
+                  className="group inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-sky-400 via-cyan-500 to-blue-500 px-6 text-sm font-bold text-white shadow-lg shadow-sky-200/70 transition hover:-translate-y-0.5 hover:from-sky-500 hover:to-blue-600"
                 >
-                  Explore all opportunities
-                  <ArrowIcon className="h-4 w-4" />
+                  Explore Scholarships
+                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                </Link>
+                <Link
+                  to="/register"
+                  className="inline-flex h-12 items-center justify-center rounded-xl border border-sky-200 bg-white/90 px-6 text-sm font-bold text-slate-700 shadow-sm transition hover:-translate-y-0.5 hover:border-sky-300 hover:text-sky-700"
+                >
+                  Register as a Provider
                 </Link>
               </div>
             </div>
 
-            {/* Aside Live Metrics Card */}
-            <aside className="rounded-3xl border border-white/20 bg-slate-900/80 p-8 text-white shadow-2xl backdrop-blur-xl">
-              <div className="flex items-center justify-between border-b border-white/10 pb-4">
-                <p className="text-xs font-bold uppercase tracking-wider text-slate-300">
-                  Live Platform Opportunities
-                </p>
-                <span className="flex items-center gap-1.5 text-xs text-emerald-400 font-semibold">
-                  <span className="h-2 w-2 rounded-full bg-emerald-400 inline-block animate-ping" />
-                  Live Sync
-                </span>
-              </div>
-
-              <div className="mt-5 flex items-baseline gap-3">
-                <span className="text-5xl sm:text-6xl font-black text-[#f7ed72]">
-                  {loading ? "..." : scholarships.length}
-                </span>
-                <p className="text-base font-semibold text-slate-100">
-                  verified opportunities ready to explore right now
-                </p>
-              </div>
-
-              <div className="mt-6 border-t border-white/10 pt-5">
-                <p className="text-sm leading-relaxed text-slate-300">
-                  Ranked by your verified GPA, degree level, and field of study.
-                </p>
-
-                <div className="mt-4 flex items-center justify-between">
-                  <span className="text-xs text-slate-400">
-                    Updated dynamically from backend
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => navigate(isAuthenticated ? "/student/dashboard" : "/register")}
-                    className="flex h-9 w-9 items-center justify-center rounded-full border border-white/30 text-white transition hover:border-[#f7ed72] hover:text-[#f7ed72] cursor-pointer"
-                    aria-label="Open student dashboard"
-                  >
-                    <ArrowIcon className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-            </aside>
-          </div>
-
-          {/* Unified Search Bar */}
-          <form
-            onSubmit={handleSearchSubmit}
-            className="mt-12 grid gap-3 rounded-2xl border border-white/30 bg-white/95 p-3 text-slate-900 shadow-2xl backdrop-blur-md md:grid-cols-[1.5fr_1fr_1fr_180px]"
-          >
-            <label className="flex min-h-11 items-center gap-2.5 px-3">
-              <SearchIcon className="h-5 w-5 shrink-0 text-slate-500" />
-              <input
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search scholarship, provider, field of study..."
-                className="w-full border-0 bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-500 font-medium"
-              />
-            </label>
-
-            <select
-              value={degree}
-              onChange={(event) => setDegree(event.target.value)}
-              className="h-11 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm font-medium text-slate-700 outline-none cursor-pointer"
-              aria-label="Degree level"
-            >
-              <option value="ALL">All Degree Levels</option>
-              <option value="BACHELOR">Bachelor's</option>
-              <option value="MASTER">Master's</option>
-              <option value="PHD">PhD</option>
-              <option value="DIPLOMA">Diploma</option>
-            </select>
-
-            <select
-              value={field}
-              onChange={(event) => setField(event.target.value)}
-              className="h-11 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm font-medium text-slate-700 outline-none cursor-pointer"
-              aria-label="Field of study"
-            >
-              <option value="ALL">All Fields of Study</option>
-              {availableFields.map((f) => (
-                <option key={f} value={f}>
-                  {f}
-                </option>
-              ))}
-            </select>
-
-            <button
-              type="submit"
-              className="h-11 rounded-xl bg-slate-900 text-sm font-bold text-white transition hover:bg-slate-800 cursor-pointer shadow-md"
-            >
-              Find scholarships
-            </button>
-          </form>
-        </div>
-      </section>
-
-      {/* Main Opportunities Feed Section */}
-      <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12">
-        <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
-              Scholarships that fit your profile
-            </h2>
-            <p className="mt-1 text-sm text-slate-600">
-              Dynamically fetched from the backend database. Matches calculated based on eligibility and field of study.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setIsModalOpen(true)}
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:border-slate-400 hover:bg-slate-50 transition cursor-pointer shadow-xs"
-            >
-              <PlusIcon className="h-4 w-4 text-emerald-600" />
-              Post Scholarship
-            </button>
-            <Link
-              to="/scholarships"
-              className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-700 hover:text-slate-900"
-            >
-              View directory ({scholarships.length})
-              <ArrowIcon className="h-4 w-4" />
-            </Link>
-          </div>
-        </div>
-
-        {/* Filter Toolbar with consistent font sizes */}
-        <div className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5">
-          <div className="flex flex-wrap gap-2">
-            {[
-              ["ALL", "All Opportunities"],
-              ["CLOSING", "Closing soon"],
-              ["HIGHEST", "Highest award"],
-            ].map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                onClick={() => setCategory(value)}
-                className={`rounded-xl px-4 py-2 text-sm font-semibold transition cursor-pointer ${
-                  category === value
-                    ? "bg-[#17344e] text-white shadow-sm"
-                    : "border border-slate-200 bg-white text-slate-600 hover:border-slate-300"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-2.5 text-sm text-slate-600 font-medium">
-            <span>Sorted by:</span>
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-800 outline-none cursor-pointer"
-            >
-              <option value="match">Best match</option>
-              <option value="deadline">Soonest deadline</option>
-              <option value="funding">Highest award</option>
-            </select>
-          </div>
-        </div>
-
-        {/* Dynamic Scholarship Cards Grid */}
-        {loading ? (
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {[0, 1, 2, 3, 4, 5].map((i) => (
-              <div key={i} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs animate-pulse">
-                <div className="h-4 w-28 bg-slate-200 rounded mb-4" />
-                <div className="h-6 w-3/4 bg-slate-200 rounded mb-3" />
-                <div className="h-4 w-full bg-slate-100 rounded mb-2" />
-                <div className="h-4 w-2/3 bg-slate-100 rounded mb-6" />
-                <div className="h-10 w-full bg-slate-200 rounded-xl" />
-              </div>
-            ))}
-          </div>
-        ) : error ? (
-          <div className="rounded-2xl border border-red-200 bg-red-50 p-8 text-center text-red-700">
-            <p className="font-semibold text-base">{error}</p>
-            <button
-              type="button"
-              onClick={loadScholarships}
-              className="mt-4 rounded-xl bg-red-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-red-700 cursor-pointer"
-            >
-              Retry loading
-            </button>
-          </div>
-        ) : filteredScholarships.length > 0 ? (
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {filteredScholarships.map((item) => {
-              const providerName =
-                item.organizer?.organizationName || item.provider || "Scholarship Foundation";
-              const matchScore = calculateMatchScore(item, user);
-              const isSaved = savedIds.includes(item.id);
-
-              return (
-                <article
-                  key={item.id}
-                  className="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-6 shadow-sm hover:shadow-md transition duration-200 group"
-                >
+            <div className="relative mx-auto w-full max-w-[520px] lg:max-w-none">
+              <div className="absolute -left-5 top-10 h-20 w-20 rounded-full bg-sky-200/40 blur-2xl" />
+              <div className="animate-float relative rounded-[28px] border border-sky-100 bg-white/88 p-5 shadow-[0_24px_70px_-28px_rgba(14,165,233,0.42)] backdrop-blur-xl">
+                <div className="flex items-center justify-between border-b border-sky-100 pb-4">
                   <div>
-                    <div className="flex items-start justify-between gap-3">
-                      <span className="rounded-lg bg-slate-100 px-3 py-1 text-xs font-bold uppercase tracking-wider text-slate-700 truncate max-w-[220px]">
-                        {providerName}
+                    <p className="text-xs font-bold uppercase tracking-[0.16em] text-slate-400">Live match preview</p>
+                    <p className="mt-1 text-sm font-bold text-slate-900">Your strongest opportunity</p>
+                  </div>
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-sky-50 text-sky-600">
+                    <Target className="h-4.5 w-4.5" />
+                  </span>
+                </div>
+
+                <div className="mt-4 flex items-center gap-3 rounded-2xl border border-sky-100 bg-sky-50/55 p-4">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky-400 to-blue-600 text-sm font-bold text-white shadow-md">
+                    AM
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-slate-900">Academic profile</p>
+                    <p className="mt-1 truncate text-xs font-medium text-slate-500">3.50 GPA • Computer Science • OCR Verified ✓</p>
+                  </div>
+                  <BadgeCheck className="ml-auto h-5 w-5 shrink-0 text-cyan-500" />
+                </div>
+
+                <div className="relative my-3 flex items-center justify-center">
+                  <div className="h-8 border-l-2 border-dashed border-cyan-300" />
+                  <span className="absolute flex h-7 w-7 items-center justify-center rounded-full border-4 border-white bg-gradient-to-br from-sky-400 to-blue-500 text-[9px] font-bold text-white">
+                    AI
+                  </span>
+                </div>
+
+                <div className="relative overflow-hidden rounded-2xl border border-sky-100 p-4 shadow-sm">
+                  <div className="absolute right-0 top-0 h-24 w-24 rounded-full bg-cyan-100/60 blur-2xl" />
+                  <div className="relative flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-[10px] font-bold text-emerald-700">
+                        <ShieldCheck className="h-3 w-3" /> VERIFIED
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => toggleSaved(item.id)}
-                        className={`text-xl leading-none cursor-pointer transition ${
-                          isSaved ? "text-amber-500" : "text-slate-300 hover:text-slate-400"
-                        }`}
-                        aria-label={isSaved ? "Remove from saved" : "Save scholarship"}
-                      >
-                        {isSaved ? "★" : "☆"}
-                      </button>
+                      <h3 className="mt-3 text-base font-extrabold text-slate-900">DAAD Postgraduate Scholarship</h3>
+                      <p className="mt-1 text-xs text-slate-500">German Academic Exchange Service • Germany</p>
                     </div>
-
-                    <Link to={`/scholarships/${item.id}`} className="mt-4 block">
-                      <h3 className="text-lg font-bold text-slate-900 group-hover:text-brand-600 transition leading-snug">
-                        {item.title}
-                      </h3>
-                      <p className="mt-2 text-sm text-slate-600 line-clamp-2 leading-relaxed">
-                        {item.description}
-                      </p>
-                    </Link>
-
-                    {/* Tags */}
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      {item.degreeLevel && (
-                        <span className="rounded-md bg-sky-50 px-2.5 py-1 text-xs font-bold text-sky-700">
-                          {item.degreeLevel}
-                        </span>
-                      )}
-                      {item.fieldOfStudy && (
-                        <span className="rounded-md bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 truncate max-w-[150px]">
-                          {item.fieldOfStudy}
-                        </span>
-                      )}
-                      {item.country && (
-                        <span className="rounded-md bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
-                          📍 {item.country}
-                        </span>
-                      )}
+                    <div className="flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-full border-4 border-sky-100 bg-white shadow-sm">
+                      <strong className="text-lg font-extrabold text-sky-600">96%</strong>
+                      <span className="text-[9px] font-bold text-slate-400">MATCH</span>
                     </div>
                   </div>
+                  <div className="relative mt-4 grid grid-cols-3 gap-2">
+                    {["Full funding", "Master's", "Germany"].map((tag) => (
+                      <span key={tag} className="rounded-lg bg-slate-50 px-2 py-2 text-center text-[10px] font-bold text-slate-600">
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
 
-                  <div className="mt-6 border-t border-slate-100 pt-5">
-                    <div className="flex items-end justify-between">
-                      <div>
-                        <p className="text-xl font-extrabold text-slate-900 leading-none">
-                          {item.currency || "USD"}{" "}
-                          {item.fundingAmount
-                            ? Number(item.fundingAmount).toLocaleString()
-                            : "Full Support"}
-                        </p>
-                        <p className="mt-1.5 text-xs text-slate-400 font-medium">
-                          {item.fundingAmount && Number(item.fundingAmount) >= 30000
-                            ? "Fully funded award"
-                            : "Financial aid grant"}
-                        </p>
-                      </div>
-                      <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
-                        {matchScore}% match
+          <div className="mx-auto max-w-[1180px] px-5 pb-10 sm:px-8 lg:px-10">
+            <form onSubmit={handleSearch} className="grid gap-2 rounded-2xl border border-sky-100 bg-white p-2.5 shadow-[0_18px_45px_-18px_rgba(14,165,233,0.28)] md:grid-cols-[1.25fr_1fr_1fr_1fr_auto]">
+              <label className="flex h-12 items-center gap-2 rounded-xl px-3 transition focus-within:bg-sky-50/60">
+                <Search className="h-4.5 w-4.5 shrink-0 text-sky-500" />
+                <input
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Search scholarships"
+                  className="w-full bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400"
+                />
+              </label>
+              {[
+                { value: field, set: setField, icon: BookOpen, options: ["All Fields", "Computer Science", "Engineering", "Health Sciences", "Business"] },
+                { value: degree, set: setDegree, icon: GraduationCap, options: ["All Degrees", "Bachelor", "Master", "PhD", "Diploma"] },
+                { value: country, set: setCountry, icon: MapPin, options: ["All Countries", "Germany", "Ethiopia", "United States", "United Kingdom"] },
+              ].map(({ value, set, icon: Icon, options }) => (
+                <label key={value} className="relative flex h-12 items-center rounded-xl border border-slate-100 bg-slate-50/70 px-3">
+                  <Icon className="mr-2 h-4 w-4 shrink-0 text-slate-400" />
+                  <select
+                    value={value}
+                    onChange={(event) => set(event.target.value)}
+                    className="w-full appearance-none bg-transparent pr-5 text-sm font-semibold text-slate-600 outline-none"
+                  >
+                    {options.map((option) => <option key={option}>{option}</option>)}
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute right-3 h-3.5 w-3.5 text-slate-400" />
+                </label>
+              ))}
+              <button type="submit" className="h-12 rounded-xl bg-gradient-to-r from-sky-400 via-cyan-500 to-blue-500 px-5 text-sm font-bold text-white shadow-md shadow-sky-200/60 transition hover:-translate-y-0.5 hover:from-sky-500 hover:to-blue-600">
+                Search
+              </button>
+            </form>
+          </div>
+        </section>
+
+        <section className="border-y border-sky-100 bg-white">
+          <div className="mx-auto grid max-w-[1180px] grid-cols-2 px-5 sm:px-8 lg:grid-cols-4 lg:px-10">
+            {[
+              [ShieldCheck, "100%", "Verified Providers"],
+              [FileCheck2, "OCR", "Document Verification"],
+              [Sparkles, "AI-Ranked", "Smart Match Scoring"],
+              [Zap, "1-Click", "Application Friction"],
+            ].map(([Icon, metric, label], index) => (
+              <div key={label} className={`flex items-center gap-3 py-6 ${index > 0 ? "lg:border-l lg:border-sky-100" : ""} ${index % 2 ? "border-l border-sky-100 pl-5 lg:pl-8" : "lg:pl-2"} ${index === 2 ? "lg:border-l" : ""}`}>
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
+                  <Icon className="h-5 w-5" />
+                </span>
+                <div>
+                  <p className="text-sm font-extrabold text-slate-900">{metric}</p>
+                  <p className="mt-0.5 text-xs font-medium text-slate-500">{label}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section id="how-it-works" className="bg-slate-50/50 py-20 sm:py-24">
+          <div className="mx-auto max-w-[1180px] px-5 sm:px-8 lg:px-10">
+            <div className="mx-auto max-w-2xl text-center">
+              <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-sky-600">How it works</p>
+              <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-[42px]">From profile to offer, in three clear steps.</h2>
+            </div>
+            <div className="mt-12 grid gap-5 md:grid-cols-3">
+              {[
+                [UploadCloud, "01", "Build & Verify Your Profile", "Automated CV and OCR transcript validation turns your academic record into a verified profile."],
+                [Target, "02", "Get AI-Ranked Matches", "Instant compatibility scores tailored to your GPA, major, goals, and destination preferences."],
+                [BriefcaseBusiness, "03", "Apply in One Click", "Submit directly to admin-verified universities and foundations without application fatigue."],
+              ].map(([Icon, number, title, copy], index) => (
+                <div key={title} className="group relative rounded-3xl border border-sky-100 bg-white p-7 shadow-sm transition duration-300 hover:-translate-y-1 hover:border-sky-200 hover:shadow-xl hover:shadow-sky-100/40">
+                  {index < 2 && <div className="absolute -right-5 top-14 z-10 hidden h-px w-10 bg-sky-200 md:block" />}
+                  <div className="flex items-center justify-between">
+                    <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-100 to-cyan-50 text-sky-600">
+                      <Icon className="h-5 w-5" />
+                    </span>
+                    <span className="text-2xl font-black text-sky-100">{number}</span>
+                  </div>
+                  <h3 className="mt-6 text-xl font-extrabold text-slate-900">{title}</h3>
+                  <p className="mt-3 text-sm leading-6 text-slate-600">{copy}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section id="featured" className="py-20 sm:py-24">
+          <div className="mx-auto max-w-[1180px] px-5 sm:px-8 lg:px-10">
+            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+              <div>
+                <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-sky-600">Featured opportunities</p>
+                <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-[42px]">Scholarships worth your ambition.</h2>
+              </div>
+              <Link to="/scholarships" className="group inline-flex items-center gap-2 text-sm font-bold text-sky-600">
+                View all scholarships <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
+              </Link>
+            </div>
+            <div className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {featured.map((item) => (
+                <article key={item.id} className="group overflow-hidden rounded-3xl border border-sky-100 bg-white shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-sky-100/40">
+                  <div className="relative h-44 overflow-hidden">
+                    <img src={item.image} alt="" className="h-full w-full object-cover transition duration-700 group-hover:scale-105" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950/35 to-transparent" />
+                    <span className="absolute left-4 top-4 inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1.5 text-xs font-extrabold text-sky-700 shadow-sm backdrop-blur">
+                      <Sparkles className="h-3 w-3" /> {item.match}% Match
+                    </span>
+                    <span className="absolute bottom-4 left-4 rounded-lg bg-sky-600/90 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white backdrop-blur">
+                      {item.degreeLevel || "Graduate"}
+                    </span>
+                  </div>
+                  <div className="p-5">
+                    <p className="truncate text-xs font-bold uppercase tracking-wider text-slate-400">{item.provider}</p>
+                    <h3 className="mt-2 min-h-[48px] text-lg font-extrabold leading-6 text-slate-900">{item.title}</h3>
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      <span className="rounded-lg bg-sky-50 px-2.5 py-1.5 text-xs font-bold text-sky-700">{formatFunding(item)}</span>
+                      <span className="inline-flex items-center gap-1 rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-600">
+                        <MapPin className="h-3 w-3" /> {item.country || "International"}
                       </span>
                     </div>
-
-                    <div className="mt-4 flex items-center justify-between text-xs text-slate-500 font-medium">
-                      <span>◷ Deadline: {formatDeadline(item.deadline)}</span>
-                    </div>
-
                     <Link
-                      to={`/scholarships/${item.id}`}
-                      className="mt-4 flex items-center justify-between rounded-xl bg-slate-50 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
+                      to={typeof item.id === "number" ? `/scholarships/${item.id}` : "/scholarships"}
+                      className="mt-5 flex items-center justify-between border-t border-sky-100 pt-4 text-sm font-bold text-slate-800 transition group-hover:text-sky-600"
                     >
-                      <span>{isSaved ? "Saved opportunity" : "View eligible opportunity"}</span>
-                      <ArrowIcon className="h-4 w-4" />
+                      View opportunity <ArrowRight className="h-4 w-4" />
                     </Link>
                   </div>
                 </article>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="rounded-2xl border border-slate-200 bg-white px-6 py-14 text-center text-sm text-slate-600">
-            <p className="font-bold text-slate-900 text-base">No scholarships match these filters.</p>
-            <p className="mt-1 text-slate-500">Try broadening your search term or clearing the active filters.</p>
-            <button
-              type="button"
-              onClick={() => {
-                setSearch("");
-                setDegree("ALL");
-                setField("ALL");
-                setCategory("ALL");
-              }}
-              className="mt-5 rounded-xl bg-[#17344e] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#224869] cursor-pointer"
-            >
-              Reset all filters
-            </button>
-          </div>
-        )}
-      </section>
-
-      {/* Bottom Profile Optimization & Deadlines Grid */}
-      <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pb-16">
-        <div className="grid gap-8 lg:grid-cols-[1.2fr_0.8fr]">
-          {/* Profile Completeness Card */}
-          <article className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-            <p className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
-              Student Profile Optimization
-            </p>
-            <h2 className="mt-2 text-2xl font-extrabold text-slate-900">
-              Improve your scholarship matches.
-            </h2>
-            <p className="mt-2 text-sm leading-relaxed text-slate-600">
-              ScholarMatch uses your verified GPA, field of study, education level, and Fayda ID
-              to dynamically match you with verified grants and programs worldwide.
-            </p>
-
-            <div className="mt-6">
-              <div className="mb-2 flex items-center justify-between text-xs text-slate-600 font-medium">
-                <span>Profile completeness</span>
-                <strong className="text-slate-900">{isAuthenticated ? "85% complete" : "Guest (0%)"}</strong>
-              </div>
-              <div className="h-2.5 overflow-hidden rounded-full bg-slate-100">
-                <div
-                  className={`h-full rounded-full bg-[#17344e] transition-all duration-500 ${
-                    isAuthenticated ? "w-[85%]" : "w-[15%]"
-                  }`}
-                />
-              </div>
-              <button
-                type="button"
-                onClick={() => navigate(isAuthenticated ? "/student/profile" : "/register")}
-                className="mt-6 flex items-center gap-2 rounded-xl bg-[#17344e] px-5 py-3 text-sm font-bold text-white hover:bg-[#23496b] cursor-pointer"
-              >
-                {isAuthenticated ? "Update my student profile" : "Create my free profile"}
-                <ArrowIcon className="h-4 w-4" />
-              </button>
+              ))}
             </div>
-          </article>
-
-          {/* Stay Ahead of Deadlines Section */}
-          <aside className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-            <h2 className="text-lg font-bold text-slate-900">Stay ahead of deadlines</h2>
-            <p className="mt-1 text-xs text-slate-500">
-              Upcoming non-expired application cutoffs from the database.
-            </p>
-
-            <div className="mt-5 space-y-3">
-              {upcomingDeadlines.length > 0 ? (
-                upcomingDeadlines.map((item) => {
-                  const d = new Date(item.deadline);
-                  const month = d.toLocaleDateString("en-US", { month: "short" });
-                  const day = d.getDate();
-
-                  return (
-                    <Link
-                      key={item.id}
-                      to={`/scholarships/${item.id}`}
-                      className="flex items-center gap-3.5 rounded-xl border border-slate-100 bg-slate-50 p-4 transition hover:border-slate-300 hover:bg-white"
-                    >
-                      <div className="min-w-12 text-center">
-                        <p className="text-xs font-bold uppercase text-slate-500">{month}</p>
-                        <p className="text-xl font-extrabold text-slate-900">{day}</p>
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-bold text-slate-900">{item.title}</p>
-                        <p className="mt-0.5 text-xs text-slate-500">
-                          Deadline · {item.country || "International"}
-                        </p>
-                      </div>
-                      <ArrowIcon className="h-4 w-4 shrink-0 text-slate-400" />
-                    </Link>
-                  );
-                })
-              ) : (
-                <p className="text-sm text-slate-400 py-6 text-center">No upcoming deadlines.</p>
-              )}
-            </div>
-          </aside>
-        </div>
-      </section>
-
-      {/* Modal for Creating / Submitting a Scholarship Post */}
-      {isModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs animate-fade-in"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl bg-white p-7 shadow-2xl border border-slate-200">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-              <div>
-                <h3 className="text-xl font-extrabold text-slate-900">Post a Scholarship Opportunity</h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Submit a grant or scholarship to publish it dynamically to the homepage.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsModalOpen(false)}
-                className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
-              >
-                ✕
-              </button>
-            </div>
-
-            {submitError && (
-              <div className="mt-4 rounded-xl bg-red-50 p-3.5 text-sm text-red-700 border border-red-200">
-                {submitError}
-              </div>
-            )}
-
-            <form onSubmit={handleCreatePost} className="mt-5 space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">
-                  Scholarship Title *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={newPost.title}
-                  onChange={(e) => setNewPost({ ...newPost, title: e.target.value })}
-                  placeholder="e.g. African Leadership Foundation Fellowship 2026"
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"
-                />
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">
-                    Organization / Provider
-                  </label>
-                  <input
-                    type="text"
-                    value={newPost.provider}
-                    onChange={(e) => setNewPost({ ...newPost, provider: e.target.value })}
-                    placeholder="e.g. Mastercard Foundation, Google.org"
-                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">
-                    Degree Level *
-                  </label>
-                  <select
-                    value={newPost.degreeLevel}
-                    onChange={(e) => setNewPost({ ...newPost, degreeLevel: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 cursor-pointer"
-                  >
-                    <option value="BACHELOR">Bachelor's</option>
-                    <option value="MASTER">Master's</option>
-                    <option value="PHD">PhD</option>
-                    <option value="DIPLOMA">Diploma</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">
-                    Field of Study
-                  </label>
-                  <input
-                    type="text"
-                    value={newPost.fieldOfStudy}
-                    onChange={(e) => setNewPost({ ...newPost, fieldOfStudy: e.target.value })}
-                    placeholder="e.g. Computer Science"
-                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">
-                    Host / Country
-                  </label>
-                  <input
-                    type="text"
-                    value={newPost.country}
-                    onChange={(e) => setNewPost({ ...newPost, country: e.target.value })}
-                    placeholder="e.g. Ethiopia, Germany"
-                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">
-                    Deadline *
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={newPost.deadline}
-                    onChange={(e) => setNewPost({ ...newPost, deadline: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"
-                  />
-                </div>
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">
-                    Funding Amount
-                  </label>
-                  <input
-                    type="number"
-                    value={newPost.fundingAmount}
-                    onChange={(e) => setNewPost({ ...newPost, fundingAmount: e.target.value })}
-                    placeholder="e.g. 45000"
-                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">
-                    Currency
-                  </label>
-                  <select
-                    value={newPost.currency}
-                    onChange={(e) => setNewPost({ ...newPost, currency: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 cursor-pointer"
-                  >
-                    <option value="USD">USD ($)</option>
-                    <option value="EUR">EUR (€)</option>
-                    <option value="GBP">GBP (£)</option>
-                    <option value="ETB">ETB (Birr)</option>
-                    <option value="CAD">CAD ($)</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">
-                  Description / Overview *
-                </label>
-                <textarea
-                  rows={3}
-                  required
-                  value={newPost.description}
-                  onChange={(e) => setNewPost({ ...newPost, description: e.target.value })}
-                  placeholder="Detail the scholarship program, key benefits, coverage (tuition, stipend, travel)..."
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"
-                />
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">
-                    Eligibility Criteria
-                  </label>
-                  <input
-                    type="text"
-                    value={newPost.eligibility}
-                    onChange={(e) => setNewPost({ ...newPost, eligibility: e.target.value })}
-                    placeholder="e.g. GPA 3.2+, under 30 years old"
-                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">
-                    Application / Info URL
-                  </label>
-                  <input
-                    type="url"
-                    value={newPost.applicationURL}
-                    onChange={(e) => setNewPost({ ...newPost, applicationURL: e.target.value })}
-                    placeholder="https://..."
-                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="rounded-xl px-5 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="rounded-xl bg-slate-900 px-6 py-2.5 text-sm font-bold text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer shadow-md"
-                >
-                  {isSubmitting ? "Publishing..." : "Publish Scholarship Post"}
-                </button>
-              </div>
-            </form>
           </div>
-        </div>
-      )}
+        </section>
 
+        <section id="for-universities" className="pb-20 sm:pb-24">
+          <div className="mx-auto max-w-[1180px] px-5 sm:px-8 lg:px-10">
+            <div className="grid overflow-hidden rounded-[32px] border border-sky-100 bg-gradient-to-r from-sky-50 via-cyan-50/70 to-white shadow-[0_18px_55px_-30px_rgba(14,165,233,0.35)] md:grid-cols-2">
+              <div className="p-8 sm:p-10">
+                <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white text-sky-600 shadow-sm"><GraduationCap className="h-5 w-5" /></span>
+                <h2 className="mt-5 text-2xl font-extrabold text-slate-900">For Students</h2>
+                <p className="mt-3 max-w-md text-sm leading-6 text-slate-600">Build a verified profile and discover high-fit scholarships with less searching and more confidence.</p>
+                <Link to={isAuthenticated ? "/student/dashboard" : "/register"} className="mt-6 inline-flex items-center gap-2 text-sm font-extrabold text-sky-600">
+                  Find my funding <ArrowRight className="h-4 w-4" />
+                </Link>
+              </div>
+              <div className="border-t border-sky-100 bg-white/65 p-8 sm:p-10 md:border-l md:border-t-0">
+                <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-sky-50 text-sky-600"><Landmark className="h-5 w-5" /></span>
+                <h2 className="mt-5 text-2xl font-extrabold text-slate-900">For Universities & Organizations</h2>
+                <p className="mt-3 max-w-md text-sm leading-6 text-slate-600">Publish verified opportunities and reach qualified students through transparent, AI-ranked discovery.</p>
+                <Link to="/register" className="mt-6 inline-flex items-center gap-2 text-sm font-extrabold text-sky-600">
+                  Post verified scholarships <ArrowRight className="h-4 w-4" />
+                </Link>
+              </div>
+            </div>
+          </div>
+        </section>
       </main>
 
-      <footer className="border-t border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-6 text-sm text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="text-base font-extrabold text-slate-900">ScholarMatch</span>
-            <span className="text-xs sm:text-sm text-slate-400">© 2026 ScholarMatch</span>
+      <footer className="border-t border-sky-100 bg-slate-50/70">
+        <div className="mx-auto max-w-[1180px] px-5 py-12 sm:px-8 lg:px-10">
+          <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1fr_1fr]">
+            <div>
+              <Link to="/" className="flex items-center gap-2.5">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-sky-400 to-blue-600 text-white shadow-md shadow-sky-200/60">
+                  <GraduationCap className="h-5 w-5" />
+                </span>
+                <span className="text-lg font-extrabold tracking-tight text-slate-900">ScholarMatch</span>
+              </Link>
+              <p className="mt-4 max-w-xs text-sm leading-6 text-slate-500">Intelligent scholarship discovery for ambitious students and verified global providers.</p>
+            </div>
+            {[
+              ["Discover", ["/scholarships", "All Scholarships"], ["/how-it-works", "How It Works"]],
+              ["Company", ["/about", "About Us"], ["/contact", "Contact"]],
+              ["Account", ["/login", "Log In"], ["/register", "Create Account"]],
+            ].map(([heading, first, second]) => (
+              <div key={heading}>
+                <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-900">{heading}</h3>
+                <div className="mt-4 flex flex-col gap-3 text-sm text-slate-500">
+                  <Link to={first[0]} className="transition hover:text-sky-600">{first[1]}</Link>
+                  <Link to={second[0]} className="transition hover:text-sky-600">{second[1]}</Link>
+                </div>
+              </div>
+            ))}
           </div>
-          <nav aria-label="Footer navigation" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs sm:text-sm">
-            <Link to="/scholarships" className="font-medium transition hover:text-slate-900">Scholarships</Link>
-            <Link to="/how-it-works" className="font-medium transition hover:text-slate-900">How It Works</Link>
-            <Link to="/about" className="font-medium transition hover:text-slate-900">About</Link>
-            <Link to="/contact" className="font-medium transition hover:text-slate-900">Contact</Link>
-          </nav>
+          <div className="mt-10 flex flex-col gap-3 border-t border-sky-100 pt-6 text-xs text-slate-400 sm:flex-row sm:items-center sm:justify-between">
+            <p>© 2026 ScholarMatch. All rights reserved.</p>
+            <p>hello@scholarmatch.com • +1 (555) 012-4400</p>
+          </div>
         </div>
       </footer>
     </div>
   );
 }
+
+export default Home;

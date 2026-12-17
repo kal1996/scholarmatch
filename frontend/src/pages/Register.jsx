@@ -1,953 +1,385 @@
 import { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
+import {
+  BadgeCheck,
+  Building2,
+  Eye,
+  EyeOff,
+  GraduationCap,
+  Globe2,
+  LoaderCircle,
+  LockKeyhole,
+  Mail,
+  MapPin,
+  ShieldCheck,
+  UserRound,
+} from "lucide-react";
 import api from "../api";
 import { getHomePathForRole, useAuth } from "../context/AuthContext";
-import registerBackgroundImage from "../assets/register-background.png";
 import { getProviderDomainStatus } from "../utils/providerVerification";
 
-/* ============================================================
-   Helpers and rules
-   ============================================================ */
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-// The backend sends validation errors as a JSON text. Turn it into a sentence.
-function readErrorMessage(err, fallback) {
-  if (!err.response) {
-    return "Cannot reach the server. Make sure the backend is running.";
-  }
-
-  const message = err.response.data?.message;
-
+function readErrorMessage(error, fallback) {
+  if (!error.response) return "Cannot reach the server. Make sure the backend is running.";
+  const message = error.response.data?.message;
   if (!message) return fallback;
-
   try {
     const issues = JSON.parse(message);
-
-    if (Array.isArray(issues)) {
-      return issues.map((issue) => issue.message).join(". ");
-    }
+    if (Array.isArray(issues)) return issues.map((issue) => issue.message).join(". ");
   } catch {
-    // Not JSON: it is already a normal message
+    return message;
   }
-
   return message;
 }
 
-const NAME_REGEX = /^\p{L}[\p{L} '.-]+$/u;
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-
-const COMMON_DOMAINS = ["gmail.com", "yahoo.com", "hotmail.com", "outlook.com", "icloud.com"];
-
-const COMMON_PASSWORDS = [
-  "password",
-  "12345678",
-  "123456789",
-  "qwerty",
-  "iloveyou",
-  "admin123",
-  "welcome1",
-  "letmein",
-  "abc12345",
-];
-
-// How different are two words? (used to spot typos like "gmial.com")
-function editDistance(a, b) {
-  const row = Array.from({ length: b.length + 1 }, (_, index) => index);
-
-  for (let i = 1; i <= a.length; i++) {
-    let previous = row[0];
-    row[0] = i;
-
-    for (let j = 1; j <= b.length; j++) {
-      const current = row[j];
-      row[j] = Math.min(
-        row[j] + 1,
-        row[j - 1] + 1,
-        previous + (a[i - 1] === b[j - 1] ? 0 : 1)
-      );
-      previous = current;
-    }
-  }
-
-  return row[b.length];
-}
-
-// "kal@gmial.com" -> "kal@gmail.com"
-function suggestEmail(email) {
-  const trimmed = email.trim();
-  const at = trimmed.lastIndexOf("@");
-
-  if (at < 1) return "";
-
-  const local = trimmed.slice(0, at);
-  const domain = trimmed.slice(at + 1).toLowerCase();
-
-  if (!domain || COMMON_DOMAINS.includes(domain)) return "";
-
-  const best = COMMON_DOMAINS.map((candidate) => ({
-    candidate,
-    distance: editDistance(domain, candidate),
-  })).sort((a, b) => a.distance - b.distance)[0];
-
-  return best.distance <= 2 ? `${local}@${best.candidate}` : "";
-}
-
-// Words from the name and email that must not appear inside the password
-function personalWords(form) {
-  const nameParts = form.name.toLowerCase().split(/\s+/);
-  const emailPart = form.email.toLowerCase().split("@")[0];
-
-  return [...nameParts, emailPart].filter((word) => word.length >= 3);
-}
-
-const PASSWORD_RULES = [
-  { label: "At least 8 characters", test: (value) => value.length >= 8 },
-  { label: "One uppercase letter", test: (value) => /[A-Z]/.test(value) },
-  { label: "One lowercase letter", test: (value) => /[a-z]/.test(value) },
-  { label: "One number", test: (value) => /\d/.test(value) },
-  { label: "One special character", test: (value) => /[^A-Za-z0-9\s]/.test(value) },
-  { label: "No spaces", test: (value) => !/\s/.test(value) },
-  {
-    label: "Not a common password",
-    test: (value) => !COMMON_PASSWORDS.some((word) => value.toLowerCase().includes(word)),
-  },
-  {
-    label: "Does not contain your name or email",
-    test: (value, form) =>
-      !personalWords(form).some((word) => value.toLowerCase().includes(word)),
-  },
-];
-
-function getStrength(passed) {
-  if (passed <= 3) return { label: "Weak", bar: "bg-red-500", text: "text-red-600" };
-  if (passed <= 5) return { label: "Fair", bar: "bg-orange-500", text: "text-orange-600" };
-  if (passed <= 7) return { label: "Good", bar: "bg-[#c58d62]", text: "text-[#9a6848]" };
-  return { label: "Strong", bar: "bg-emerald-500", text: "text-emerald-600" };
-}
-
-// Random password using the browser's secure random generator
-function generatePassword(length = 14) {
-  const sets = [
-    "ABCDEFGHJKLMNPQRSTUVWXYZ",
-    "abcdefghijkmnopqrstuvwxyz",
-    "23456789",
-    "!@#$%^&*?-_",
-  ];
-  const all = sets.join("");
-
-  function random(max) {
-    const values = new Uint32Array(1);
-    crypto.getRandomValues(values);
-    return values[0] % max;
-  }
-
-  const chars = sets.map((set) => set[random(set.length)]);
-
-  while (chars.length < length) {
-    chars.push(all[random(all.length)]);
-  }
-
-  for (let i = chars.length - 1; i > 0; i--) {
-    const j = random(i + 1);
-    [chars[i], chars[j]] = [chars[j], chars[i]];
-  }
-
-  return chars.join("");
-}
-
-// Check every field. Returns an object like { name: "message", email: "message", faydaId: "message" }
-function validate(form) {
-  const errors = {};
-  const name = form.name.trim();
-  const email = form.email.trim();
-  const cleanFayda = (form.faydaId || "").replace(/[\s-]/g, "");
-
-  if (!name) {
-    errors.name = "Please enter your name.";
-  } else if (name.length < 2) {
-    errors.name = "Name must be at least 2 characters.";
-  } else if (name.length > 100) {
-    errors.name = "Name must be 100 characters or fewer.";
-  } else if (!NAME_REGEX.test(name)) {
-    errors.name = "Use only letters, spaces, apostrophes, dots or hyphens.";
-  }
-
-  if (!email) {
-    errors.email = "Please enter your email address.";
-  } else if (!EMAIL_REGEX.test(email)) {
-    errors.email = "That email address does not look right.";
-  }
-
-  if (form.role === "ORGANIZER") {
-    if (!form.orgName.trim()) {
-      errors.orgName = "Please enter your organization name.";
-    } else if (form.orgName.trim().length < 2) {
-      errors.orgName = "Organization name must be at least 2 characters.";
-    }
-
-    if (!form.officialEmail.trim()) {
-      errors.officialEmail = "Please enter your official organization email.";
-    } else if (!EMAIL_REGEX.test(form.officialEmail.trim())) {
-      errors.officialEmail = "That official email address does not look right.";
-    }
-
-    if (!form.website.trim()) {
-      errors.website = "Please enter your organization website.";
-    }
-
-    Object.assign(
-      errors,
-      getProviderDomainErrors(form.officialEmail, form.website)
-    );
-  }
-
-  // Fayda National ID validation
-  if (!cleanFayda) {
-    errors.faydaId = "Please enter your Fayda ID (National ID).";
-  } else if (!/^\d{12,16}$/.test(cleanFayda)) {
-    errors.faydaId = "Fayda ID must be a valid 12-digit number (e.g. 1234 5678 9012).";
-  }
-
-  if (!form.password) {
-    errors.password = "Please create a password.";
-  } else if (!PASSWORD_RULES.every((rule) => rule.test(form.password, form))) {
-    errors.password = "Your password does not meet all the requirements yet.";
-  }
-
-  if (!form.confirmPassword) {
-    errors.confirmPassword = "Please repeat your password.";
-  } else if (form.password !== form.confirmPassword) {
-    errors.confirmPassword = "Passwords do not match.";
-  }
-
-  if (!form.accepted) {
-    errors.accepted = "Please confirm this to continue.";
-  }
-
-  return errors;
-}
-
-function getProviderDomainErrors(email, website) {
-  const status = getProviderDomainStatus(email, website);
-  if (status.state === "incomplete" || status.state === "matched") return {};
-  if (status.state === "invalid-website") return { website: status.message };
-  return { officialEmail: status.message };
-}
-
-// Field order, used to jump to the first problem when submitting
-const FIELD_ORDER = [
-  "name",
-  "email",
-  "orgName",
-  "officialEmail",
-  "website",
-  "faydaId",
-  "password",
-  "confirmPassword",
-  "accepted",
-];
-
-const ROLES = {
-  STUDENT: {
-    title: "Student",
-    text: "Find and apply for scholarships",
-    nameLabel: "Full name",
-    icon: "M12 14l9-5-9-5-9 5 9 5zm0 0l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z",
-  },
-  ORGANIZER: {
-    title: "Scholarship provider",
-    text: "Publish scholarships and review applicants",
-    nameLabel: "Contact person name",
-    icon: "M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-2 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4",
-  },
-};
-
-const ICONS = {
-  user: "M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z",
-  mail: "M3 8l9 6 9-6M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z",
-  lock: "M16 11V8a4 4 0 10-8 0v3m-2 0h12a1 1 0 011 1v7a1 1 0 01-1 1H6a1 1 0 01-1-1v-7a1 1 0 011-1z",
-  idCard: "M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2",
-};
-
-function Icon({ path, className = "h-5 w-5" }) {
+function PasswordField({ id, label, value, onChange, onBlur, show, onToggle, error, autocomplete = "new-password", placeholder }) {
   return (
-    <svg
-      className={className}
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      aria-hidden="true"
-    >
-      <path strokeLinecap="round" strokeLinejoin="round" d={path} />
-    </svg>
+    <div>
+      <label htmlFor={id} className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600">{label}</label>
+      <div className="relative">
+        <LockKeyhole className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+        <input
+          id={id}
+          name={id}
+          type={show ? "text" : "password"}
+          autoComplete={autocomplete}
+          value={value}
+          onChange={onChange}
+          onBlur={onBlur}
+          placeholder={placeholder}
+          aria-invalid={Boolean(error)}
+          className={`h-12 w-full rounded-xl border bg-white pl-10 pr-11 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-sky-400 focus:ring-2 focus:ring-sky-400/20 ${error ? "border-red-400" : "border-sky-100"}`}
+        />
+        <button type="button" onClick={onToggle} aria-label={show ? "Hide password" : "Show password"} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 transition hover:text-sky-600">
+          {show ? <EyeOff className="h-4.5 w-4.5" /> : <Eye className="h-4.5 w-4.5" />}
+        </button>
+      </div>
+      {error && <p className="mt-1.5 text-xs font-medium text-red-600">{error}</p>}
+    </div>
   );
 }
-
-function FieldError({ id, children }) {
-  if (!children) return null;
-
-  return (
-    <p id={id} role="alert" className="animate-pop mt-1.5 text-xs font-medium text-red-600">
-      {children}
-    </p>
-  );
-}
-
-/* ============================================================
-   Page
-   ============================================================ */
 
 function Register() {
   const { login, isAuthenticated, user } = useAuth();
   const navigate = useNavigate();
-
+  const [role, setRole] = useState("STUDENT");
   const [form, setForm] = useState({
-    role: "STUDENT",
     name: "",
     email: "",
     orgName: "",
     officialEmail: "",
     website: "",
-    faydaId: "",
+    country: "",
     password: "",
     confirmPassword: "",
-    accepted: false,
   });
   const [touched, setTouched] = useState({});
   const [showPassword, setShowPassword] = useState(false);
-  const [capsLock, setCapsLock] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const [emailTaken, setEmailTaken] = useState(false);
-  const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [serverError, setServerError] = useState("");
 
-  // Already logged in (or just registered): leave this page
-  if (isAuthenticated) {
-    return <Navigate to={getHomePathForRole(user.role)} replace />;
-  }
+  if (isAuthenticated) return <Navigate to={getHomePathForRole(user.role)} replace />;
 
-  const role = ROLES[form.role];
-  const errors = validate(form);
-  const passedRules = PASSWORD_RULES.filter((rule) => rule.test(form.password, form)).length;
-  const strength = getStrength(passedRules);
-  const emailSuggestion = EMAIL_REGEX.test(form.email.trim()) ? suggestEmail(form.email) : "";
-  const providerDomainErrors = getProviderDomainErrors(form.officialEmail, form.website);
-  const providerDomainsMatch =
-    form.role === "ORGANIZER" &&
-    EMAIL_REGEX.test(form.officialEmail.trim()) &&
-    Boolean(form.website.trim()) &&
-    Object.keys(providerDomainErrors).length === 0;
-
-  // Show a field's error only after it was visited (or Create account was pressed)
-  function fieldError(field) {
-    return touched[field] ? errors[field] : "";
-  }
-
-  function markTouched(fields) {
-    setTouched((current) => {
-      const next = { ...current };
-      fields.forEach((field) => {
-        next[field] = true;
-      });
-      return next;
-    });
-  }
-
-  function handleChange(event) {
-    const { name, value, type, checked } = event.target;
-
-    if (name === "faydaId") {
-      // Auto-format digits with spaces every 4 digits (e.g. 1234 5678 9012)
-      const digits = value.replace(/\D/g, "").slice(0, 16);
-      const formatted = digits.replace(/(\d{4})(?=\d)/g, "$1 ");
-      setForm({ ...form, faydaId: formatted });
-      setError("");
+  function setField(event) {
+    const { name, value } = event.target;
+    if (name === "name") {
+      const cleaned = value
+        .replace(/[^\p{L}\s]/gu, "")
+        .slice(0, 100);
+      setForm((current) => ({ ...current, [name]: cleaned }));
+      setServerError("");
       return;
     }
-
-    setForm({ ...form, [name]: type === "checkbox" ? checked : value });
-    setError("");
-
-    if (name === "email") setEmailTaken(false);
-    if (name === "password") setCopied(false);
+    setForm((current) => ({ ...current, [name]: value }));
+    setServerError("");
   }
 
-  function handleBlur(event) {
-    markTouched([event.target.name]);
+  function touch(event) {
+    setTouched((current) => ({ ...current, [event.target.name]: true }));
   }
 
-  function handleKeyEvent(event) {
-    setCapsLock(event.getModifierState("CapsLock"));
+  function chooseRole(nextRole) {
+    setRole(nextRole);
+    setTouched({});
+    setServerError("");
   }
 
-  function chooseRole(newRole) {
-    setForm({ ...form, role: newRole });
-  }
+  const providerStatus = role === "PROVIDER"
+    ? getProviderDomainStatus(form.officialEmail, form.website)
+    : null;
 
-  function useSuggestion() {
-    setForm({ ...form, email: emailSuggestion });
-  }
-
-  function fillGeneratedPassword() {
-    const password = generatePassword();
-
-    setForm({ ...form, password, confirmPassword: password });
-    setShowPassword(true);
-    setCopied(false);
-    markTouched(["password", "confirmPassword"]);
-  }
-
-  async function copyPassword() {
-    try {
-      await navigator.clipboard.writeText(form.password);
-      setCopied(true);
-    } catch {
-      setCopied(false);
+  function validate() {
+    const errors = {};
+    if (role === "STUDENT") {
+      const name = form.name.trim().replace(/\s+/g, " ");
+      if (!name) errors.name = "Please enter your full name.";
+      else if (name.replace(/\s/g, "").length < 6) errors.name = "Name must contain at least 6 letters.";
+      else if (name.length > 100) errors.name = "Name must be 100 characters or fewer.";
+      else if (!/^\p{L}+(?:\s\p{L}+)*$/u.test(name)) {
+        errors.name = "Use letters and spaces only.";
+      } else if (/\s{2,}/.test(form.name)) errors.name = "Remove extra spaces.";
+      if (!EMAIL_REGEX.test(form.email.trim())) errors.email = "Please enter a valid email address.";
+      if (form.password.length < 8) errors.password = "Password must be at least 8 characters.";
+      else if (!/[A-Z]/.test(form.password)) errors.password = "Password must include an uppercase letter.";
+      else if (!/[a-z]/.test(form.password)) errors.password = "Password must include a lowercase letter.";
+      else if (!/\d/.test(form.password)) errors.password = "Password must include a number.";
+      else if (!/[^A-Za-z0-9\s]/.test(form.password)) errors.password = "Password must include a special character.";
+      if (!form.confirmPassword) errors.confirmPassword = "Please confirm your password.";
+      else if (form.password !== form.confirmPassword) errors.confirmPassword = "Passwords do not match.";
+    } else {
+      if (form.orgName.trim().length < 2) errors.orgName = "Please enter your organization name.";
+      if (!EMAIL_REGEX.test(form.officialEmail.trim())) errors.officialEmail = "Please enter a valid official email.";
+      if (!form.website.trim()) errors.website = "Please enter your organization website.";
+      else if (providerStatus?.state === "invalid-website") errors.website = providerStatus.message;
+      if (form.officialEmail.trim() && providerStatus?.state === "free-email") errors.officialEmail = "Must match organization domain; free emails like @gmail.com are blocked.";
+      if (form.officialEmail.trim() && form.website.trim() && ["mismatch", "free-email"].includes(providerStatus?.state)) {
+        errors.officialEmail = providerStatus.message;
+      }
+      if (!form.country.trim()) errors.country = "Please select your country.";
+      if (form.password.length < 8) errors.password = "Password must be at least 8 characters.";
+      else if (!/[A-Z]/.test(form.password)) errors.password = "Password must include an uppercase letter.";
+      else if (!/[a-z]/.test(form.password)) errors.password = "Password must include a lowercase letter.";
+      else if (!/\d/.test(form.password)) errors.password = "Password must include a number.";
+      else if (!/[^A-Za-z0-9\s]/.test(form.password)) errors.password = "Password must include a special character.";
     }
+    return errors;
   }
 
-  async function handleSubmit(event) {
+  const errors = validate();
+  const visibleError = (field) => touched[field] ? errors[field] : "";
+
+  async function handleRegistration(event) {
     event.preventDefault();
+    setServerError("");
+    setTouched(role === "STUDENT"
+      ? { name: true, email: true, password: true, confirmPassword: true }
+      : { orgName: true, officialEmail: true, website: true, country: true, password: true });
 
-    if (loading) return;
-
-    setError("");
-    markTouched(FIELD_ORDER);
-
-    // Jump to the first field with a problem
-    const firstProblem = FIELD_ORDER.find((field) => errors[field]);
-
-    if (firstProblem) {
-      document.getElementById(firstProblem)?.focus();
+    const nextErrors = validate();
+    const firstField = Object.keys(nextErrors)[0];
+    if (firstField) {
+      document.getElementById(firstField)?.focus();
       return;
     }
 
     setLoading(true);
-
     try {
-      const endpoint =
-        form.role === "ORGANIZER"
-          ? "/auth/register-provider"
-          : "/auth/register";
-
-      const cleanFayda = form.faydaId.replace(/\s+/g, "");
-
-      const response = await api.post(endpoint, {
-        name: form.name.trim(),
-        email: form.email.trim(),
-        ...(form.role === "ORGANIZER"
-          ? {
-              orgName: form.orgName.trim(),
-              officialEmail: form.officialEmail.trim(),
-              website: form.website.trim(),
-            }
-          : {}),
-        password: form.password,
-        faydaId: cleanFayda,
-      });
-
-      const { token, user: newUser } = response.data;
-
-      // When registered as a scholarship provider, route to login page first
-      if (form.role === "ORGANIZER") {
-        setLoading(false);
-        navigate("/login", {
-          state: {
-            registeredEmail: form.email.trim(),
-            message: "Scholarship Provider registered successfully! Please sign in with your email and password to access your dashboard.",
-          },
-          replace: true,
+      if (role === "PROVIDER") {
+        await api.post("/auth/register-provider", {
+          name: form.orgName.trim(),
+          email: form.officialEmail.trim(),
+          orgName: form.orgName.trim(),
+          officialEmail: form.officialEmail.trim(),
+          website: form.website.trim(),
+          country: form.country.trim(),
+          password: form.password,
         });
-        return;
-      }
-
-      // Students are logged in directly
-      login(token, newUser);
-    } catch (err) {
-      if (err.response?.status === 409) {
-        // Email already used: point at the email field
-        setEmailTaken(true);
-        document.getElementById("email")?.focus();
+        navigate("/login", {
+          replace: true,
+          state: {
+            registeredEmail: form.officialEmail.trim(),
+            message: "Provider registration submitted. Please sign in to continue.",
+          },
+        });
       } else {
-        setError(readErrorMessage(err, "Registration failed. Please try again."));
+        const response = await api.post("/auth/register", {
+          name: form.name.trim(),
+          email: form.email.trim(),
+          password: form.password,
+        });
+        login(response.data.token, response.data.user);
       }
-
+    } catch (error) {
+      setServerError(readErrorMessage(error, "Registration failed. Please try again."));
+    } finally {
       setLoading(false);
     }
   }
 
-  const nameError = fieldError("name");
-  const emailError = emailTaken ? "" : fieldError("email");
-  const orgNameError = fieldError("orgName");
-  const officialEmailError =
-    form.role === "ORGANIZER" && (touched.officialEmail || form.officialEmail)
-      ? errors.officialEmail || ""
-      : "";
-  const websiteError =
-    form.role === "ORGANIZER" && (touched.website || form.website)
-      ? errors.website || ""
-      : "";
-  const faydaError = fieldError("faydaId");
-  const passwordError = fieldError("password");
-  const confirmError = fieldError("confirmPassword");
-  const acceptedError = fieldError("accepted");
+  const inputClass = "h-12 w-full rounded-xl border border-sky-100 bg-white px-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-sky-400 focus:ring-2 focus:ring-sky-400/20";
 
   return (
-    <main className="relative flex min-h-[calc(100vh-4rem)] items-center justify-center overflow-hidden px-4 py-12">
-      <img
-        src={registerBackgroundImage}
-        alt="Graduation cap, books and flowers by a sunny window"
-        className="absolute inset-0 h-full w-full object-cover"
-      />
-      <div className="absolute inset-0 bg-[#5a4436]/20 backdrop-blur-[1px]" />
-      <div className="absolute inset-0 bg-gradient-to-r from-[#5a4436]/20 via-transparent to-[#f3d3ad]/10" />
+    <main className="min-h-[calc(100vh-72px)] lg:grid lg:grid-cols-[45%_55%]">
+      <section className="relative hidden min-h-[calc(100vh-72px)] overflow-hidden lg:block">
+        <img
+          src="https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&w=1400&q=88"
+          alt="University students celebrating at graduation"
+          className="absolute inset-0 h-full w-full object-cover mix-blend-multiply"
+        />
+        <div className="absolute inset-0 bg-gradient-to-br from-sky-100/90 via-cyan-50/75 to-blue-100/80" />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_75%_20%,rgba(255,255,255,0.85),transparent_35%)]" />
 
-      {/* Soft floating shapes */}
-      <div className="animate-float pointer-events-none absolute -top-20 -left-16 h-72 w-72 rounded-full bg-[#d7b38f]/25 blur-3xl" />
-      <div
-        className="animate-float pointer-events-none absolute -right-16 -bottom-20 h-80 w-80 rounded-full bg-[#f1b79a]/20 blur-3xl"
-        style={{ animationDelay: "2.5s" }}
-      />
+        <div className="relative z-10 flex h-full flex-col justify-between p-12 xl:p-16">
+          <Link to="/" className="flex items-center gap-2.5">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/90 text-sky-600 shadow-lg shadow-sky-300/30">
+              <GraduationCap className="h-5 w-5" />
+            </span>
+            <span className="text-lg font-extrabold text-slate-900">ScholarMatch</span>
+          </Link>
 
-      <div className="reveal relative z-10 w-full max-w-xl">
-        <div className="overflow-hidden rounded-3xl border border-white/70 bg-white shadow-lift">
-          {/* Header */}
-          <div className="bg-gradient-to-r from-[#6f4e39] via-[#967052] to-[#c09a75] px-8 py-8 text-white">
-            <h1 className="text-3xl font-extrabold tracking-tight text-white">
-              Create your account
+          <div className="max-w-[520px]">
+            <h1 className="text-[44px] font-extrabold leading-[1.08] tracking-[-0.04em] text-slate-900 xl:text-[52px]">
+              Your Next Global Opportunity Starts Here.
             </h1>
-            <p className="mt-2 text-[#fff7ed]">
-              Join ScholarMatch. It takes less than a minute.
+            <p className="mt-5 max-w-[480px] text-base leading-7 text-slate-600">
+              Join thousands of students and verified universities connecting through intelligent scholarship matching.
             </p>
           </div>
 
-          <form onSubmit={handleSubmit} noValidate className="space-y-5 p-8">
-            {error && (
-              <div
-                role="alert"
-                className="animate-pop rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
-              >
-                {error}
-              </div>
-            )}
+          <div className="flex items-center gap-3 rounded-2xl border border-white/70 bg-white/65 p-4 text-sm font-bold text-slate-700 shadow-xl shadow-sky-300/20 backdrop-blur-xl">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
+              <ShieldCheck className="h-5 w-5" />
+            </span>
+            <span>✓ 100% Verified Institutions • ✓ Instant Match Scoring</span>
+          </div>
+        </div>
+      </section>
 
-            {/* Account type */}
-            <div>
-              <span className="label">I am a</span>
-              <div className="grid gap-3 sm:grid-cols-2" role="group" aria-label="Account type">
-                {Object.entries(ROLES).map(([key, item]) => {
-                  const selected = form.role === key;
+      <section className="flex min-h-[calc(100vh-72px)] items-center justify-center bg-[#F8FCFF] px-5 py-10 sm:px-8 lg:px-10 xl:px-16">
+        <div className="w-full max-w-[620px]">
+          <div className="mb-7 lg:hidden">
+            <Link to="/" className="inline-flex items-center gap-2">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-sky-400 to-blue-600 text-white shadow-md"><GraduationCap className="h-5 w-5" /></span>
+              <span className="font-extrabold text-slate-900">ScholarMatch</span>
+            </Link>
+          </div>
 
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => chooseRole(key)}
-                      aria-pressed={selected}
-                      className={`flex cursor-pointer items-center gap-3 rounded-2xl border-2 p-3.5 text-left transition duration-200 ${
-                        selected
-                          ? "border-[#a77b5a] bg-[#fdf4e8] shadow-soft"
-                          : "border-slate-200 bg-white hover:border-[#d3b79a]"
-                      }`}
-                    >
-                      <span
-                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-                          selected ? "bg-[#8b6247] text-white" : "bg-[#f7efe5] text-slate-500"
-                        }`}
-                      >
-                        <Icon path={item.icon} />
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block text-sm font-bold text-slate-900">{item.title}</span>
-                        <span className="mt-0.5 block text-xs leading-4 text-slate-500">
-                          {item.text}
-                        </span>
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+          <div>
+            <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-sky-600">Create your account</p>
+            <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-[38px]">Start where your potential meets opportunity.</h2>
+          </div>
 
-            {/* Name and email */}
-            <div className="grid gap-5 sm:grid-cols-2">
-              <div>
-                <label htmlFor="name" className="label">
-                  {role.nameLabel}
-                </label>
-                <div className="relative">
-                  <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-slate-400">
-                    <Icon path={ICONS.user} />
-                  </span>
-                  <input
-                    id="name"
-                    name="name"
-                    type="text"
-                    autoComplete="name"
-                    value={form.name}
-                    onChange={handleChange}
-                    onBlur={handleBlur}
-                    placeholder="Your name"
-                    aria-invalid={Boolean(nameError)}
-                    aria-describedby={nameError ? "name-error" : undefined}
-                    className={`input py-3 pl-11 ${nameError ? "border-red-400" : ""}`}
-                  />
-                </div>
-                <FieldError id="name-error">{nameError}</FieldError>
-              </div>
+          <div className="mt-6 grid grid-cols-2 rounded-2xl border border-sky-100 bg-sky-50/60 p-1.5" role="tablist" aria-label="Account role">
+            <button type="button" role="tab" aria-selected={role === "STUDENT"} onClick={() => chooseRole("STUDENT")} className={`flex h-11 items-center justify-center gap-2 rounded-xl text-sm font-bold transition ${role === "STUDENT" ? "bg-white text-sky-700 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}>
+              <GraduationCap className="h-4 w-4" /> I am a Student
+            </button>
+            <button type="button" role="tab" aria-selected={role === "PROVIDER"} onClick={() => chooseRole("PROVIDER")} className={`flex h-11 items-center justify-center gap-2 rounded-xl text-sm font-bold transition ${role === "PROVIDER" ? "bg-white text-sky-700 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}>
+              <Building2 className="h-4 w-4" /> I am a Provider
+            </button>
+          </div>
 
-              <div>
-                <label htmlFor="email" className="label">
-                  Email address
-                </label>
-                <div className="relative">
-                  <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-slate-400">
-                    <Icon path={ICONS.mail} />
-                  </span>
-                  <input
-                    id="email"
-                    name="email"
-                    type="email"
-                    autoComplete="email"
-                    value={form.email}
-                    onChange={handleChange}
-                    onBlur={handleBlur}
-                    placeholder="you@example.com"
-                    aria-invalid={Boolean(emailError || emailTaken)}
-                    aria-describedby={emailError || emailTaken ? "email-error" : undefined}
-                    className={`input py-3 pl-11 ${emailError || emailTaken ? "border-red-400" : ""}`}
-                  />
-                </div>
+          {serverError && <div role="alert" className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">{serverError}</div>}
 
-                <FieldError id="email-error">{emailError}</FieldError>
-
-                {emailTaken && (
-                  <p id="email-error" role="alert" className="animate-pop mt-1.5 text-xs font-medium text-red-600">
-                    This email is already registered.{" "}
-                    <Link to="/login" className="underline">
-                      Sign in instead
-                    </Link>
-                  </p>
-                )}
-
-                {emailSuggestion && !emailError && !emailTaken && (
-                  <p className="animate-pop mt-1.5 text-xs text-slate-600">
-                    Did you mean{" "}
-                    <button
-                      type="button"
-                      onClick={useSuggestion}
-                      className="cursor-pointer font-semibold text-[#8b6247] underline"
-                    >
-                      {emailSuggestion}
-                    </button>
-                    ?
-                  </p>
-                )}
-              </div>
-            </div>
-
-            {form.role === "ORGANIZER" && (
-              <section className="space-y-4 rounded-2xl border border-[#eadfd2] bg-[#fffcf8] p-4 sm:p-5" aria-labelledby="provider-organization-details">
+          <form onSubmit={handleRegistration} noValidate className="mt-6 space-y-4">
+            {role === "STUDENT" ? (
+              <>
                 <div>
-                  <h2 id="provider-organization-details" className="text-sm font-bold text-slate-900">
-                    Organization details
-                  </h2>
-                  <p className="mt-1 text-xs leading-5 text-slate-500">
-                    Use an official organization email and a website on the same domain.
-                  </p>
+                  <label htmlFor="name" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600">Full Name</label>
+                  <div className="relative">
+                    <UserRound className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <input
+                      id="name"
+                      name="name"
+                      value={form.name}
+                      onChange={setField}
+                      onBlur={touch}
+                      autoComplete="name"
+                      maxLength={100}
+                      placeholder="Your full name"
+                      aria-invalid={Boolean(visibleError("name"))}
+                      className={`${inputClass} pl-10 ${visibleError("name") ? "border-red-400" : ""}`}
+                    />
+                  </div>
+                  {visibleError("name") ? (
+                    <p className="mt-1.5 text-xs font-medium text-red-600">{visibleError("name")}</p>
+                  ) : form.name.trim() ? (
+                    <p className="mt-1.5 text-xs font-medium text-emerald-600">✓ Valid name format</p>
+                  ) : (
+                    <p className="mt-1.5 text-[11px] text-slate-400">Letters only; at least 6 letters, up to 100 characters.</p>
+                  )}
                 </div>
-
                 <div>
-                  <label htmlFor="orgName" className="label">Organization name</label>
-                  <input
-                    id="orgName"
-                    name="orgName"
-                    type="text"
-                    autoComplete="organization"
-                    value={form.orgName}
-                    onChange={handleChange}
-                    onBlur={handleBlur}
-                    placeholder="University of Gondar"
-                    aria-invalid={Boolean(orgNameError)}
-                    aria-describedby={orgNameError ? "orgName-error" : undefined}
-                    className={`input py-3 ${orgNameError ? "border-red-400" : ""}`}
-                  />
-                  <FieldError id="orgName-error">{orgNameError}</FieldError>
+                  <label htmlFor="email" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600">Email Address</label>
+                  <div className="relative">
+                    <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <input id="email" name="email" type="email" value={form.email} onChange={setField} onBlur={touch} autoComplete="email" placeholder="you@example.com" className={`${inputClass} pl-10 ${visibleError("email") ? "border-red-400" : ""}`} />
+                  </div>
+                  {visibleError("email") && <p className="mt-1.5 text-xs font-medium text-red-600">{visibleError("email")}</p>}
                 </div>
-
+              </>
+            ) : (
+              <>
+                <div>
+                  <label htmlFor="orgName" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600">Organization / University Name</label>
+                  <div className="relative">
+                    <Building2 className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <input id="orgName" name="orgName" value={form.orgName} onChange={setField} onBlur={touch} autoComplete="organization" placeholder="University or foundation name" className={`${inputClass} pl-10 ${visibleError("orgName") ? "border-red-400" : ""}`} />
+                  </div>
+                  {visibleError("orgName") && <p className="mt-1.5 text-xs font-medium text-red-600">{visibleError("orgName")}</p>}
+                </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
-                    <label htmlFor="officialEmail" className="label">Official organization email</label>
-                    <input
-                      id="officialEmail"
-                      name="officialEmail"
-                      type="email"
-                      autoComplete="email"
-                      value={form.officialEmail}
-                      onChange={handleChange}
-                      onBlur={handleBlur}
-                      placeholder="admissions@uog.edu.et"
-                      aria-invalid={Boolean(officialEmailError)}
-                      aria-describedby={officialEmailError ? "officialEmail-error" : undefined}
-                      className={`input py-3 ${officialEmailError ? "border-red-400" : ""}`}
-                    />
-                    <FieldError id="officialEmail-error">{officialEmailError}</FieldError>
+                    <label htmlFor="officialEmail" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600">Official Organization Email</label>
+                    <div className="relative">
+                      <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                      <input id="officialEmail" name="officialEmail" type="email" value={form.officialEmail} onChange={setField} onBlur={touch} autoComplete="email" placeholder="admissions@university.edu" className={`${inputClass} pl-10 ${visibleError("officialEmail") ? "border-red-400" : ""}`} />
+                    </div>
+                    {visibleError("officialEmail") ? (
+                      <p className="mt-1.5 text-xs font-medium text-red-600">{visibleError("officialEmail")}</p>
+                    ) : (
+                      <p className="mt-1.5 text-[11px] leading-4 text-slate-500">Must match organization domain; free emails like @gmail.com are blocked.</p>
+                    )}
                   </div>
                   <div>
-                    <label htmlFor="website" className="label">Official organization website</label>
-                    <input
-                      id="website"
-                      name="website"
-                      type="url"
-                      autoComplete="url"
-                      value={form.website}
-                      onChange={handleChange}
-                      onBlur={handleBlur}
-                      placeholder="https://www.uog.edu.et"
-                      aria-invalid={Boolean(websiteError)}
-                      aria-describedby={websiteError ? "website-error" : undefined}
-                      className={`input py-3 ${websiteError ? "border-red-400" : ""}`}
-                    />
-                    <FieldError id="website-error">{websiteError}</FieldError>
+                    <label htmlFor="website" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600">Official Website URL</label>
+                    <div className="relative">
+                      <Globe2 className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                      <input id="website" name="website" type="url" value={form.website} onChange={setField} onBlur={touch} autoComplete="url" placeholder="https://..." className={`${inputClass} pl-10 ${visibleError("website") ? "border-red-400" : ""}`} />
+                    </div>
+                    {visibleError("website") && <p className="mt-1.5 text-xs font-medium text-red-600">{visibleError("website")}</p>}
                   </div>
                 </div>
-
-                {providerDomainsMatch && (
-                  <p className="flex items-center gap-2 text-xs font-medium text-emerald-700" role="status">
-                    <span aria-hidden="true">✓</span>
-                    Official email domain matches the organization website.
-                  </p>
+                {providerStatus?.state === "matched" && (
+                  <p className="flex items-center gap-2 text-xs font-bold text-emerald-700"><BadgeCheck className="h-4 w-4" /> Official email domain matches the organization website.</p>
                 )}
-              </section>
+                <div>
+                  <label htmlFor="country" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600">Country</label>
+                  <div className="relative">
+                    <MapPin className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <select id="country" name="country" value={form.country} onChange={setField} onBlur={touch} className={`${inputClass} appearance-none pl-10 pr-8 ${visibleError("country") ? "border-red-400" : ""}`}>
+                      <option value="">Select country</option>
+                      <option>Ethiopia</option><option>Germany</option><option>United Kingdom</option><option>United States</option><option>Canada</option><option>Australia</option><option>Other</option>
+                    </select>
+                  </div>
+                  {visibleError("country") && <p className="mt-1.5 text-xs font-medium text-red-600">{visibleError("country")}</p>}
+                </div>
+              </>
             )}
 
-            {/* Fayda ID (National ID) */}
-            <div>
-              <div className="mb-1.5 flex items-center justify-between">
-                <label htmlFor="faydaId" className="label mb-0">
-                  Fayda ID (National ID)
-                </label>
-                <span className="text-[11px] font-medium text-slate-400">
-                  12-digit Ethiopian National ID
-                </span>
-              </div>
-              <div className="relative">
-                <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-slate-400">
-                  <Icon path={ICONS.idCard} />
-                </span>
-                <input
-                  id="faydaId"
-                  name="faydaId"
-                  type="text"
-                  autoComplete="off"
-                  value={form.faydaId}
-                  onChange={handleChange}
-                  onBlur={handleBlur}
-                  placeholder="1234 5678 9012"
-                  maxLength={19}
-                  aria-invalid={Boolean(faydaError)}
-                  aria-describedby={faydaError ? "fayda-error" : undefined}
-                  className={`input py-3 pl-11 ${faydaError ? "border-red-400" : ""}`}
-                />
-              </div>
-              <FieldError id="fayda-error">{faydaError}</FieldError>
-            </div>
-
-            {/* Password */}
-            <div>
-              <div className="mb-1.5 flex items-center justify-between">
-                <label htmlFor="password" className="label mb-0">
-                  Password
-                </label>
-                <button
-                  type="button"
-                  onClick={fillGeneratedPassword}
-                  className="cursor-pointer text-xs font-semibold text-[#8b6247] transition hover:text-[#68472f] hover:underline"
-                >
-                  Suggest a strong password
-                </button>
-              </div>
-
-              <div className="relative">
-                <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-slate-400">
-                  <Icon path={ICONS.lock} />
-                </span>
-                <input
-                  id="password"
-                  name="password"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="new-password"
-                  value={form.password}
-                  onChange={handleChange}
-                  onBlur={(event) => {
-                    handleBlur(event);
-                    setCapsLock(false);
-                  }}
-                  onKeyUp={handleKeyEvent}
-                  onKeyDown={handleKeyEvent}
-                  placeholder="Create a strong password"
-                  aria-invalid={Boolean(passwordError)}
-                  aria-describedby={passwordError ? "password-error" : undefined}
-                  className={`input py-3 pr-16 pl-11 ${passwordError ? "border-red-400" : ""}`}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((show) => !show)}
-                  className="absolute inset-y-0 right-3 cursor-pointer text-xs font-semibold text-slate-500 transition hover:text-[#8b6247]"
-                >
-                  {showPassword ? "Hide" : "Show"}
-                </button>
-              </div>
-
-              {capsLock && (
-                <p className="animate-pop mt-1.5 text-xs font-medium text-[#a86f48]">
-                  Caps Lock is on
-                </p>
-              )}
-
-              {form.password && !copied && passedRules === PASSWORD_RULES.length && (
-                <button
-                  type="button"
-                  onClick={copyPassword}
-                  className="animate-pop mt-1.5 cursor-pointer text-xs font-semibold text-slate-500 hover:text-[#8b6247]"
-                >
-                  Copy password
-                </button>
-              )}
-              {copied && (
-                <p className="animate-pop mt-1.5 text-xs font-medium text-emerald-600">
-                  Copied. Keep it somewhere safe.
-                </p>
-              )}
-
-              {form.password && (
-                <div className="animate-fade-in mt-3">
-                  <div className="flex items-center gap-3">
-                    <div className="flex flex-1 gap-1">
-                      {PASSWORD_RULES.map((rule, index) => (
-                        <span
-                          key={rule.label}
-                          className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${
-                            index < passedRules ? strength.bar : "bg-slate-200"
-                          }`}
-                        />
-                      ))}
-                    </div>
-                    <span className={`w-14 text-right text-xs font-semibold ${strength.text}`}>
-                      {strength.label}
-                    </span>
-                  </div>
-
-                  <ul className="mt-3 grid gap-1 sm:grid-cols-2">
-                    {PASSWORD_RULES.map((rule) => {
-                      const ok = rule.test(form.password, form);
-
-                      return (
-                        <li
-                          key={rule.label}
-                          className={`flex items-center gap-2 text-xs transition-colors ${
-                            ok ? "text-emerald-600" : "text-slate-400"
-                          }`}
-                        >
-                          <span
-                            className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
-                              ok ? "bg-emerald-100" : "bg-slate-100"
-                            }`}
-                          >
-                            {ok ? "\u2713" : ""}
-                          </span>
-                          {rule.label}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              )}
-
-              <FieldError id="password-error">{passwordError}</FieldError>
-            </div>
-
-            {/* Confirm password */}
-            <div>
-              <label htmlFor="confirmPassword" className="label">
-                Confirm password
-              </label>
-              <div className="relative">
-                <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-slate-400">
-                  <Icon path={ICONS.lock} />
-                </span>
-                <input
-                  id="confirmPassword"
-                  name="confirmPassword"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="new-password"
-                  value={form.confirmPassword}
-                  onChange={handleChange}
-                  onBlur={handleBlur}
-                  placeholder="Repeat your password"
-                  aria-invalid={Boolean(confirmError)}
-                  aria-describedby={confirmError ? "confirm-error" : undefined}
-                  className={`input py-3 pl-11 ${confirmError ? "border-red-400" : ""}`}
-                />
-              </div>
-
-              <FieldError id="confirm-error">{confirmError}</FieldError>
-
-              {!confirmError && form.confirmPassword && form.password === form.confirmPassword && (
-                <p className="animate-pop mt-1.5 text-xs font-medium text-emerald-600">
-                  Passwords match
-                </p>
-              )}
-              {!confirmError && form.confirmPassword && form.password !== form.confirmPassword && (
-                <p className="animate-pop mt-1.5 text-xs font-medium text-slate-500">
-                  Passwords do not match yet
-                </p>
+            <div className={role === "STUDENT" ? "grid gap-4 sm:grid-cols-2" : "grid gap-4"}>
+              <PasswordField id="password" label="Password" value={form.password} onChange={setField} onBlur={touch} show={showPassword} onToggle={() => setShowPassword((show) => !show)} error={visibleError("password")} />
+              {role === "STUDENT" && (
+                <PasswordField id="confirmPassword" label="Confirm Password" value={form.confirmPassword} onChange={setField} onBlur={touch} show={showPassword} onToggle={() => setShowPassword((show) => !show)} error={visibleError("confirmPassword")} />
               )}
             </div>
+            {form.password && (
+              <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] text-slate-500">
+                {[
+                  [form.password.length >= 8, "At least 8 characters"],
+                  [/[A-Z]/.test(form.password), "Uppercase letter"],
+                  [/[a-z]/.test(form.password), "Lowercase letter"],
+                  [/\d/.test(form.password), "Number"],
+                  [/[^A-Za-z0-9\s]/.test(form.password), "Special character"],
+                ].map(([valid, label]) => (
+                  <span key={label} className={valid ? "font-medium text-emerald-600" : ""}>
+                    {valid ? "✓" : "•"} {label}
+                  </span>
+                ))}
+              </div>
+            )}
 
-            {/* Confirmation */}
-            <div>
-              <label className="flex cursor-pointer items-start gap-3 text-sm text-slate-600 select-none">
-                <input
-                  id="accepted"
-                  type="checkbox"
-                  name="accepted"
-                  checked={form.accepted}
-                  onChange={handleChange}
-                  onBlur={handleBlur}
-                  className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-slate-300"
-                  style={{ accentColor: "#8b6247" }}
-                />
-                I confirm that the information I provide is accurate and that I will use
-                ScholarMatch responsibly.
-              </label>
-              <FieldError id="accepted-error">{acceptedError}</FieldError>
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="btn-primary w-full bg-[#8b6247]! py-3 text-base hover:bg-[#745039]! active:bg-[#623e29]! focus:ring-[#a77b5a]!"
-            >
-              {loading ? (
-                <>
-                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
-                  Creating account...
-                </>
-              ) : (
-                "Create account"
-              )}
+            <button type="submit" disabled={loading} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-sky-400 via-cyan-500 to-blue-500 text-sm font-bold text-white shadow-lg shadow-sky-200/70 transition hover:-translate-y-0.5 hover:from-sky-500 hover:to-blue-600 disabled:cursor-not-allowed disabled:opacity-60">
+              {loading ? <><LoaderCircle className="h-4 w-4 animate-spin" /> Creating account...</> : "Create Account"}
             </button>
+
+            <p className="text-center text-sm text-slate-500">
+              Already have an account?{" "}
+              <Link to="/login" className="font-bold text-sky-600 transition hover:text-sky-700">Log in</Link>
+            </p>
           </form>
         </div>
-
-        <p className="mt-6 text-center text-sm font-medium text-white drop-shadow">
-          Already have an account?{" "}
-          <Link to="/login" className="font-semibold text-[#fff7ed] underline decoration-[#d3b79a] underline-offset-4">
-            Sign in
-          </Link>
-        </p>
-      </div>
+      </section>
     </main>
   );
 }

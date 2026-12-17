@@ -1,3 +1,5 @@
+import { useId } from "react";
+
 /**
  * Animated SVG radial progress ring using Tailwind stroke classes for clean Light/Dark theming.
  */
@@ -10,6 +12,7 @@ export default function RadialGauge({
   sublabel = "Match",
   className = "",
 }) {
+  const gradientId = useId().replace(/:/g, "");
   const clamped = Math.max(0, Math.min(100, Math.round(Number(value) || 0)));
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
@@ -29,6 +32,13 @@ export default function RadialGauge({
         className="-rotate-90"
         aria-hidden="true"
       >
+        <defs>
+          <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#38bdf8" />
+            <stop offset="50%" stopColor="#06b6d4" />
+            <stop offset="100%" stopColor="#3b82f6" />
+          </linearGradient>
+        </defs>
         <circle
           cx={size / 2}
           cy={size / 2}
@@ -46,6 +56,7 @@ export default function RadialGauge({
           strokeLinecap="round"
           strokeDasharray={circumference}
           strokeDashoffset={dashOffset}
+          stroke={`url(#${gradientId})`}
           className={`${progressClass} transition-[stroke-dashoffset] duration-700 ease-out motion-reduce:transition-none`}
         />
       </svg>

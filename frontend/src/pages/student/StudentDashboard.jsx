@@ -37,13 +37,13 @@ function LoadingSkeleton() {
       aria-label="Loading your ScholarMatch workspace"
     >
       <div className="grid gap-5 lg:grid-cols-12">
-        <div className="h-72 rounded-3xl bg-[#E7E5E4]/65 lg:col-span-7" />
-        <div className="h-72 rounded-3xl bg-[#E7E5E4]/55 lg:col-span-5" />
+          <div className="h-72 rounded-3xl bg-slate-200/70 dark:bg-slate-800 lg:col-span-7" />
+          <div className="h-72 rounded-3xl bg-slate-200/55 dark:bg-slate-800 lg:col-span-5" />
       </div>
-      <div className="h-14 rounded-3xl bg-[#E7E5E4]/55" />
+      <div className="h-14 rounded-3xl bg-slate-200/55 dark:bg-slate-800" />
       <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
         {[0, 1, 2, 3, 4, 5].map((i) => (
-          <div key={i} className="h-80 rounded-3xl bg-[#E7E5E4]/55" />
+          <div key={i} className="h-80 rounded-3xl bg-slate-200/55 dark:bg-slate-800" />
         ))}
       </div>
     </div>
@@ -495,7 +495,7 @@ export default function StudentDashboard({ initialTab: propInitialTab }) {
     activeTab === "find-scholarships";
 
   return (
-    <div className="student-dashboard-shell min-h-screen bg-[#F9F8F6] pb-20 text-[#1C1917]">
+    <div className="student-dashboard-shell min-h-screen bg-[#F4F9FD] pb-20 text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100">
       {/* Floating Glassmorphic Pill Navigation */}
       <FloatingTopNav
         user={user}
@@ -653,8 +653,8 @@ export default function StudentDashboard({ initialTab: propInitialTab }) {
 
       {/* Logout Confirmation Modal */}
       {logoutModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1C1917]/50 p-4 backdrop-blur-xs animate-fade-in">
-          <div className="w-full max-w-sm space-y-4 rounded-3xl border border-[#E7E5E4] bg-white p-6 text-center shadow-2xl animate-pop">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-xs animate-fade-in">
+          <div className="w-full max-w-sm space-y-4 rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-2xl animate-pop dark:border-slate-800 dark:bg-slate-900">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-red-50 text-red-600">
               <LogOut className="h-5 w-5" aria-hidden="true" />
             </div>

@@ -20,6 +20,7 @@ const registerSchema = z.object({
   orgName: z.string().trim().min(2).max(150).optional(),
   officialEmail: z.string().trim().email("Please provide a valid official organization email").optional(),
   website: z.string().trim().min(1).max(2048).optional(),
+  country: z.string().trim().min(2).max(100).optional(),
 });
 
 const loginSchema = z.object({
